@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Despesas Casa Diretoria</title>
+<meta name="theme-color" content="#0d0b0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casa Diretoria">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192-d1.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-d1.png">
+<!-- Segurança: o app só fala com o próprio site. Nada é enviado para outros endereços. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<style>
+@font-face{font-family:PJ;font-weight:400;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:PJ;font-weight:500;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:PJ;font-weight:600;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:PJ;font-weight:700;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:PJ;font-weight:800;font-display:swap;src:url(fonts/plus-jakarta-sans-latin-800-normal.woff2) format('woff2')}
+:root{--bg:#0d0b0a;--card:#1d1814;--card2:#26201b;--line:#372e27;--ink:#f3ede4;--muted:#a99f92;--gold:#e8c27a;--gold2:#c98b5a;--wine:#b5475f;--ok:#7fe0a6;--warn:#f3c460;--err:#ff8a8a;
+  --grad:linear-gradient(120deg,#e8c27a,#c98b5a 55%,#b5475f)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:PJ,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom));background:radial-gradient(900px 500px at 85% -10%,#3a1f2655,transparent 60%),radial-gradient(700px 420px at -10% 10%,#3a2c1855,transparent 60%),var(--bg);min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:12px;padding:16px 2px 10px}
+.logo{width:46px;height:46px;border-radius:13px;flex:none;background:url(icons/icon-192-d1.png) center/cover;box-shadow:0 0 0 1px #e8c27a44}
+header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.2px}
+header small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.ic{margin-left:auto;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
+.hero{background:linear-gradient(135deg,#3a2a1b,#2a1820);border-color:#4a3828}
+.mes{display:flex;align-items:center;justify-content:space-between}
+.mes button{width:36px;height:36px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff0d;color:var(--ink);font-size:18px}
+.mes b{font-size:14px;color:var(--gold)}
+.big{font-size:34px;font-weight:800;margin:8px 0 2px;letter-spacing:-.5px}
+.muted{color:var(--muted);font-size:13px}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.act{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:13px;text-align:center;cursor:pointer}
+.act span{font-size:22px}
+.act.pri{background:var(--grad);color:#1a120c;border:0}
+.act input{position:absolute;inset:0;opacity:0;width:100%}
+.bar{height:6px;border-radius:9px;background:#ffffff14;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .3s}
+#thumb{max-height:220px;border-radius:12px;display:block;margin:0 auto 10px;object-fit:contain}
+label.f{display:block;margin:12px 0 0;font-size:12px;color:var(--muted);font-weight:700}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#120f0d;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:5px}
+input:focus,select:focus,textarea:focus{outline:2px solid #e8c27a88;border-color:transparent}
+input.vazio{border-color:var(--warn)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.leitura{margin-top:12px;padding:11px 12px;border-radius:12px;font-size:13px;line-height:1.4}
+.leitura.ok{background:#1f3b2c;color:var(--ok)}.leitura.warn{background:#4a3612;color:var(--warn)}.leitura.info{background:#26201b;color:var(--muted)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:12px;border-radius:16px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+.btn.pri{background:var(--grad);color:#1a120c;border:0}.btn.wa{background:#1f8f4e;border:0;color:#fff}.btn:disabled{opacity:.55}
+.btn.sm{min-height:42px;font-size:14px}
+.nota{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.nota:last-child{border:0}.nota b{font-size:15px}.nota .r{text-align:right;flex:none}
+.nota.canc b,.nota.canc .v{text-decoration:line-through;opacity:.6}
+.tag{font-size:11px;font-weight:700;color:var(--muted)}
+.tag.w{color:var(--warn)}
+h2{font-size:15px;margin:0 0 6px}
+.vazio-lista{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(76px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#110e0cf2;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:5}
+nav button{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:70px}
+nav button span{font-size:20px}
+nav .mais{width:58px;height:58px;border-radius:19px;background:var(--grad);color:#1a120c;font-size:32px;margin-top:-22px;box-shadow:0 8px 24px #c98b5a55;justify-content:center}
+body.digitando nav{display:none}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f3ede4;color:#1a120c;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+.modal{position:fixed;inset:0;background:#000b;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet img{width:100%;border-radius:12px;background:#000}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.kv span{color:var(--muted)}.kv b{text-align:right;word-break:break-word}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;color:var(--muted)}
+.alert{padding:10px 12px;border-radius:12px;background:#4a1b22;color:#ffc2c2;font-size:13px;margin-top:10px}
+[hidden]{display:none!important}
+.passos{font-size:13px;color:var(--muted);line-height:1.5;margin:8px 0 0;padding-left:18px}
+</style>
+</head><body>
+<main>
+<header><div class="logo" role="img" aria-label="DCD"></div><div><h1>Despesas Casa Diretoria</h1><small>Notas de compra da casa</small></div><button class="ic" id="btnAjustes" aria-label="Ajustes">⚙︎</button></header>
+
+<section class="card hero" id="topo">
+  <div class="mes"><button id="mesAnt" aria-label="Mês anterior">‹</button><b id="mesNome"></b><button id="mesProx" aria-label="Próximo mês">›</button></div>
+  <div class="big" id="totalMes">R$ 0,00</div>
+  <div class="muted" id="resumoMes"></div>
+</section>
+
+<section class="card" id="captura">
+  <h2>Registrar nota de compra</h2>
+  <p class="muted" style="margin:0 0 12px">Fotografe a nota inteira, reta e com boa luz. O app lê a nota e você confere o valor.</p>
+  <div class="acts">
+    <label class="act pri"><span>📷</span>Tirar foto<input id="cam" type="file" accept="image/*" capture="environment"></label>
+    <label class="act"><span>📄</span>Escanear<input id="scan" type="file" accept="image/*" capture="environment"></label>
+    <label class="act"><span>🖼️</span>Foto ou PDF<input id="gal" type="file" accept="image/*,application/pdf,.pdf"></label>
+  </div>
+</section>
+
+<section class="card" id="revisao" hidden>
+  <img id="thumb" alt="Foto da nota">
+  <div id="status" class="muted">Lendo a nota…</div><div class="bar"><i id="barFill"></i></div>
+  <form id="form" autocomplete="off" hidden>
+    <label class="f" for="fEst">Estabelecimento</label>
+    <input id="fEst" list="estabs" placeholder="Comece a digitar…" required>
+    <datalist id="estabs"></datalist>
+    <div class="row2">
+      <div><label class="f" for="fData">Data</label><input id="fData" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" required></div>
+      <div><label class="f" for="fTotal">Valor total (R$)</label><input id="fTotal" inputmode="decimal" placeholder="0,00" required></div>
+    </div>
+    <label class="f" for="fPag">Forma de pagamento</label>
+    <select id="fPag"><option>Cartão de crédito</option><option>Cartão de débito</option><option>PIX</option><option>Dinheiro</option><option>Outro</option></select>
+    <label class="f" for="fObs">Observação (opcional)</label>
+    <input id="fObs" maxlength="200" placeholder="Ex.: compra para o jantar de sexta">
+    <div id="leitura" class="leitura info" hidden></div>
+    <div id="formErr" class="alert" hidden></div>
+    <button class="btn pri" id="salvar" type="submit">🔒 Salvar e travar nota</button>
+    <button class="btn sm" id="outraFoto" type="button">Tirar outra foto</button>
+    <button class="btn sm" id="descartar" type="button">Descartar</button>
+  </form>
+</section>
+
+<section class="card" id="lista">
+  <h2>Notas do mês</h2>
+  <div id="notas"></div>
+</section>
+
+<section class="card" id="enviar">
+  <h2>Enviar o mês para a gestão</h2>
+  <p class="muted" style="margin:0">Vai a planilha protegida (itens de cada nota, painel e mês a mês), o PDF e as fotos das notas de <b id="envMes"></b>.</p>
+  <label class="f" for="eNome">Seu nome</label><input id="eNome" data-m="nome" autocomplete="name">
+  <label class="f" for="eMail">E-mail(s) para onde enviar</label><input id="eMail" data-m="email" type="email" inputmode="email" placeholder="nome@empresa.com.br, outro@empresa.com.br" multiple>
+  <button class="btn pri" id="btnMail">✉️ Enviar por e-mail</button>
+  <button class="btn wa" id="btnWa">🟢 Enviar pelo WhatsApp</button>
+  <div id="envMsg" class="alert" hidden></div>
+  <div id="mailBox" class="card" style="background:var(--card2)" hidden>
+    <div id="mailTxt" class="muted"></div>
+    <button class="btn sm" id="mailCopy">1. Copiar e-mail</button>
+    <button class="btn pri sm" id="mailGo">2. Abrir o e-mail</button>
+    <button class="btn sm" id="mailCancel">Cancelar</button>
+  </div>
+  <div id="feitoBox" class="card" style="background:var(--card2)" hidden>
+    <div class="muted">Conseguiu enviar? Marque as notas como enviadas (fica registrado na auditoria).</div>
+    <button class="btn pri sm" id="feitoSim">Sim, marcar como enviadas</button>
+    <button class="btn sm" id="feitoNao">Ainda não</button>
+  </div>
+</section>
+</main>
+
+<nav><button id="navNotas"><span>▤</span>Notas</button><button class="mais" id="navMais" aria-label="Nova nota">+</button><button id="navEnviar"><span>✉︎</span>Enviar</button></nav>
+<div id="toast" hidden></div>
+
+<div class="modal" id="mConfirma" hidden><div class="sheet">
+  <h2>Salvar e travar esta nota?</h2>
+  <p class="muted">Depois de salva, a nota <b>não pode ser alterada nem apagada</b>. Se houver erro, só é possível cancelar a nota informando o motivo, e o cancelamento fica registrado.</p>
+  <div id="confResumo"></div>
+  <button class="btn pri" id="confSim">Confirmar e salvar</button><button class="btn sm" id="confNao">Voltar e conferir</button>
+</div></div>
+
+<div class="modal" id="mNota" hidden><div class="sheet">
+  <div id="detalhe"></div>
+  <div id="cancelBox" hidden>
+    <label class="f" for="cMotivo">Motivo do cancelamento</label><input id="cMotivo" maxlength="200" placeholder="Ex.: nota registrada em dobro">
+    <button class="btn" id="cConfirmar" style="background:#4a1b22;border-color:#6d2a33">Cancelar a nota</button>
+  </div>
+  <button class="btn sm" id="btnCancelar">Cancelar esta nota…</button>
+  <button class="btn sm" id="fecharNota">Fechar</button>
+</div></div>
+
+<div class="modal" id="mAjustes" hidden><div class="sheet">
+  <h2>Ajustes</h2>
+  <p class="muted">Os dados ficam só neste celular. Nada é enviado para a internet.</p>
+  <label class="f" for="novoEst">Adicionar estabelecimento à lista</label><input id="novoEst" placeholder="Nome do estabelecimento">
+  <button class="btn sm" id="addEst">Adicionar</button>
+  <ol class="passos">
+    <li>Para instalar: no Safari, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</li>
+    <li>Funciona sem internet. Para enviar, precisa de internet.</li>
+    <li>Não apague os dados do Safari: as notas ficam guardadas neste aparelho até serem enviadas.</li>
+  </ol>
+  <p class="muted" id="versao"></p>
+  <button class="btn sm" id="fecharAjustes">Fechar</button>
+</div></div>
+
+<script src="vendor/jsQR.js"></script>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="scanner.js"></script>
+<script src="nfce.js"></script>
+<script src="relatorio.js"></script>
+<script>
+"use strict";
+const VERSAO="d1";
+const $=id=>document.getElementById(id);
+const abs=p=>new URL(p,location.href).href;
+const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const R2=n=>Math.round((+n||0)*100)/100;
+/* Este site (github.io) tem outros apps: tudo deste app usa o prefixo "dcd:" */
+const lsGet=k=>{try{return localStorage.getItem("dcd:"+k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem("dcd:"+k,v)}catch(e){}};
+function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2800)}
+const scrollTo_=el=>el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+window.__t={};
+
+/* ---------- Estabelecimentos (lista do Brow + os que ela adicionar) ---------- */
+const ESTABS_BASE=["Consul Cariru Ipatinga","Super Coelho Diniz Ipatinga","Consul Ipatinga","Supermercados Bh Ipatinga","Hiper Carijos Ltda Ipatinga","Consul Veneza Ipatinga","Sema Mat Eletr E Ilum 0001 Mg 076","Vale Grill Bebidas Ipatinga","Hortifruti Ll Ipatinga","Aloisio Gas Ipatinga","Moveis Andrade Coronel Fabri","Casa E Video 588 Ipatinga","Da Casa Utilidades Ipatinga","Cappta *Paraiba Utilid Ipatinga","Peixaria Universo Ipatinga","Farmacia Indiana 47 Ip Teofilo Otoni","Bazar Do Cabeleireiro Ipatinga","Superm Dos Cosmeticos Ipatinga"];
+const extras=()=>{try{return JSON.parse(lsGet("estabs")||"[]")}catch(e){return []}};
+const estabs=()=>[...new Set([...ESTABS_BASE,...extras()])];
+function renderEstabs(){const d=$("estabs");d.textContent="";for(const e of estabs()){const o=document.createElement("option");o.value=e;d.append(o)}}
+function lembrarEstab(nome){if(!nome||estabs().some(e=>e.toLowerCase()===nome.toLowerCase()))return;lsSet("estabs",JSON.stringify([...extras(),nome]));renderEstabs()}
+const cnpjMap=()=>{try{return JSON.parse(lsGet("cnpjEstab")||"{}")}catch(e){return {}}};
+function lembrarCnpj(c,nome){const d=String(c||"").replace(/\D/g,"");if(d.length!==14||!nome)return;const m=cnpjMap();m[d]=nome;lsSet("cnpjEstab",JSON.stringify(m))}
+
+/* ---------- Banco local (IndexedDB) ---------- */
+const DB=(()=>{let p=null;
+  const open=()=>p||(p=new Promise((ok,err)=>{const r=indexedDB.open("dcd-casa-diretoria",1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("notas",{keyPath:"id"});d.createObjectStore("fotos");d.createObjectStore("log",{keyPath:"id"})};
+    r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error)}));
+  const tx=async(st,mode,fn)=>{const d=await open();return new Promise((ok,err)=>{const t=d.transaction(st,mode);let out;const q=fn(t.objectStore(st));if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>ok(out);t.onerror=t.onabort=()=>err(t.error)})};
+  return{notas:()=>tx("notas","readonly",o=>o.getAll()),put:v=>tx("notas","readwrite",o=>o.put(v)),
+    foto:k=>tx("fotos","readonly",o=>o.get(k)),putFoto:(k,b)=>tx("fotos","readwrite",o=>o.put(b,k)),
+    log:()=>tx("log","readonly",o=>o.getAll()),addLog:e=>tx("log","readwrite",o=>o.put(e))};
+})();
+let NOTAS=[];
+async function registrar(tipo,det,mes){try{await DB.addLog({id:"l"+Date.now()+Math.random().toString(36).slice(2,6),em:new Date().toISOString(),tipo,det:det||"",mes:mes||""})}catch(e){console.warn(e)}}
+
+/* ---------- Mês ---------- */
+const hojeYM=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`};
+let MES=hojeYM();
+const MESES_L=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const mesLongo=ym=>{const [y,m]=ym.split("-");return `${MESES_L[+m-1]} de ${y}`};
+function mudaMes(d){const [y,m]=MES.split("-").map(Number);const x=new Date(y,m-1+d,1);const n=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`;if(n>hojeYM())return;MES=n;render()}
+$("mesAnt").onclick=()=>mudaMes(-1);$("mesProx").onclick=()=>mudaMes(1);
+
+/* ---------- Lista (a usuária vê só o valor total de cada nota) ---------- */
+const dataBr=iso=>{const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:""};
+function doMes(){return NOTAS.filter(n=>n.data.slice(0,7)===MES).sort((a,b)=>(b.data+(b.hora||"")).localeCompare(a.data+(a.hora||""))||String(b.criadoEm).localeCompare(String(a.criadoEm)))}
+function render(){
+  const ns=doMes(),at=ns.filter(n=>!n.cancelada),tot=R2(at.reduce((s,n)=>s+n.total,0));
+  $("mesNome").textContent=mesLongo(MES).replace(/^./,c=>c.toUpperCase());$("envMes").textContent=mesLongo(MES);$("mesProx").disabled=MES>=hojeYM();
+  $("totalMes").textContent=brl(tot);
+  const env=at.filter(n=>n.enviadaEm).length;
+  $("resumoMes").textContent=at.length?`${at.length} ${at.length===1?"nota":"notas"}${env?` · ${env} enviada${env>1?"s":""}`:""}${ns.length>at.length?` · ${ns.length-at.length} cancelada(s)`:""}`:"Nenhuma nota neste mês";
+  const box=$("notas");box.textContent="";
+  if(!ns.length){const d=document.createElement("div");d.className="vazio-lista";d.textContent="Nenhuma nota registrada neste mês.";box.append(d)}
+  for(const n of ns){const d=document.createElement("div");d.className="nota"+(n.cancelada?" canc":"");d.tabIndex=0;d.setAttribute("role","button");
+    const l=document.createElement("div");const b=document.createElement("b");b.textContent=n.estabelecimento;const s=document.createElement("div");s.className="tag";s.textContent=`${dataBr(n.data)}${n.hora?" · "+n.hora:""}`;l.append(b,s);
+    const r=document.createElement("div");r.className="r";const v=document.createElement("b");v.className="v";v.textContent=brl(n.total);const t=document.createElement("div");t.className="tag";
+    t.textContent=n.cancelada?"Cancelada":n.enviadaEm?"🔒 Enviada":"🔒 Salva";r.append(v,t);d.append(l,r);
+    d.onclick=()=>abrirNota(n);d.onkeydown=e=>{if(e.key==="Enter")abrirNota(n)};box.append(d)}
+  $("btnMail").disabled=$("btnWa").disabled=!ns.length;
+}
+
+/* ---------- Leitura da nota ---------- */
+let atual=null,runId=0;
+function loadImage(blob){return new Promise((ok,err)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);err(new Error("img"))};i.src=u})}
+function toCanvas(img,max,up){const s=Math.min(up?4:1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c}
+function findQr(img){if(typeof jsQR!=="function")return null;for(const max of [1400,900,2200]){const c=toCanvas(img,max);const d=c.getContext("2d").getImageData(0,0,c.width,c.height);const q=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});if(q&&q.data)return q.data}return null}
+function binarize(c){const W=c.width,H=c.height,x=c.getContext("2d"),d=x.getImageData(0,0,W,H),p=d.data,g=new Uint8Array(W*H);
+  for(let i=0,j=0;i<p.length;i+=4,j++)g[j]=(77*p[i]+150*p[i+1]+29*p[i+2])>>8;const I=new Uint32Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){let row=0;for(let k=0;k<W;k++){row+=g[y*W+k];I[(y+1)*(W+1)+k+1]=I[y*(W+1)+k+1]+row}}
+  const r=Math.max(8,Math.round(W*0.02)),C=10;
+  for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);for(let k=0;k<W;k++){const x0=Math.max(0,k-r),x1=Math.min(W,k+r+1);
+    const m=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((y1-y0)*(x1-x0));const v=g[y*W+k]<m-C?0:255,i=(y*W+k)*4;p[i]=p[i+1]=p[i+2]=v}}
+  x.putImageData(d,0,0);return c}
+function grayscale(c){const x=c.getContext("2d"),d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.35+128));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return c}
+let workerP=null;
+const comPrazo=(p,ms)=>Promise.race([p,new Promise((_,e)=>setTimeout(()=>e(new Error("timeout")),ms))]);
+function getWorker(cb){if(!workerP){if(!window.Tesseract)return Promise.reject(new Error("ocr"));
+  workerP=comPrazo(Tesseract.createWorker("por",1,{workerPath:abs("vendor/tesseract/worker.min.js"),corePath:abs("vendor/tesseract/"),langPath:abs("vendor/tesseract/lang"),workerBlobURL:false,gzip:true,cacheMethod:"none",logger:m=>getWorker.cb&&getWorker.cb(m)}),90000);
+  workerP.catch(()=>{workerP=null})}getWorker.cb=cb;return workerP}
+function status(t,p){$("status").textContent=t;if(p!=null)$("barFill").style.width=Math.round(p*100)+"%"}
+async function pdfToImage(file){const lib=window.pdfjsLib;if(!lib)throw new Error("pdf");lib.GlobalWorkerOptions.workerSrc=abs("vendor/pdf.worker.min.js");
+  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const pages=[];
+  for(let i=1;i<=Math.min(pdf.numPages,3);i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const v=pg.getViewport({scale:Math.min(1600/v0.width,9000/v0.height,4)});
+    const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;pages.push(c)}
+  const W=Math.max(...pages.map(c=>c.width)),H=pages.reduce((s,c)=>s+c.height,0),out=document.createElement("canvas");out.width=W;out.height=H;const ox=out.getContext("2d");ox.fillStyle="#fff";ox.fillRect(0,0,W,H);let y=0;for(const c of pages){ox.drawImage(c,0,y);y+=c.height}
+  return await new Promise(r=>out.toBlob(r,"image/jpeg",0.9))}
+const isPdf=f=>f&&(f.type==="application/pdf"||/\.pdf$/i.test(f.name||""));
+
+async function lerTexto(w,canvas,my,p0,p1,msg){getWorker.cb=m=>{if(my===runId&&m.status==="recognizing text")status(msg,p0+(p1-p0)*m.progress)};const {data}=await comPrazo(w.recognize(canvas),120000);return data.text||""}
+function avaliar(it,total){if(!it||!it.itens.length)return 9e9;return Math.abs(it.soma-(it.desconto||0)-(total||0))}
+
+async function processar(blob){
+  const my=++runId;atual={blob,itens:null};
+  $("captura").hidden=true;$("revisao").hidden=false;$("form").hidden=true;$("leitura").hidden=true;$("formErr").hidden=true;
+  const th=$("thumb");if(th.src.startsWith("blob:"))URL.revokeObjectURL(th.src);th.src=URL.createObjectURL(blob);
+  status("Procurando o QR code da nota…",0.04);scrollTo_($("revisao"));
+  let img;try{img=await loadImage(blob)}catch(e){status("Não consegui abrir esta imagem. Tente outra foto.",0);mostrarForm({});return}
+  const qr=parseNfceQr(findQr(img));atual.qr=qr;
+  let cab={},it=null;
+  try{
+    const w=await getWorker(m=>{if(my===runId&&/load/.test(m.status))status("Preparando a leitura (só na primeira vez)…",0.06+0.12*(m.progress||0))});
+    const sc=Math.min(2000/img.naturalWidth,9000/img.naturalHeight);
+    const base=()=>toCanvas(img,Math.max(img.naturalWidth,img.naturalHeight)*sc,true);
+    const t1=await lerTexto(w,binarize(base()),my,0.2,0.65,"Lendo os itens da nota…");if(my!==runId)return;
+    cab=parseReceiptText(t1);let total=(qr&&qr.valor)||cab.valor;it=repararItens(parseItensTexto(t1),total);window.__t.texto=t1;
+    if(avaliar(it,total)>0.011){ // segunda leitura (tons de cinza) quando a soma não bate
+      const t2=await lerTexto(w,grayscale(base()),my,0.65,0.98,"Conferindo os itens…");if(my!==runId)return;
+      const cab2=parseReceiptText(t2);total=total||cab2.valor;const it2=repararItens(parseItensTexto(t2),total);if(it&&!((qr&&qr.valor)||cab.valor))it=repararItens(it,total);
+      if(avaliar(it2,total)<avaliar(it,total)||(!it.itens.length&&it2.itens.length)){it=it2;window.__t.texto=t2}
+      for(const k of ["estabelecimento","cnpj","data","hora","valor"])if(!cab[k]&&cab2[k])cab[k]=cab2[k];
+    }
+  }catch(e){console.error(e);if(my!==runId)return}
+  if(my!==runId)return;
+  atual.itens=it&&it.itens.length?it:null;atual.cab=cab;
+  const cnpj=(qr&&qr.cnpj)?fmtCnpj(qr.cnpj):cab.cnpj||"";
+  const lembrado=cnpjMap()[String(cnpj).replace(/\D/g,"")];
+  const est=lembrado||casarEstabelecimento(cab.estabelecimento,estabs())||"";
+  let total=(qr&&qr.valor)||cab.valor||(atual.itens?R2(atual.itens.soma-(atual.itens.desconto||0)):"");
+  mostrarForm({est,data:(qr&&qr.dataIso)||cab.data||"",hora:cab.hora||"",total,cnpj,pag:cab.pagamento});
+  status("Leitura feita. Confira o estabelecimento, a data e o valor.",1);
+}
+function mostrarForm(v){
+  $("form").hidden=false;$("fEst").value=v.est||"";$("fData").value=v.data?dataBr(v.data):"";$("fTotal").value=v.total?String(Number(v.total).toFixed(2)).replace(".",","):"";
+  atual.hora=v.hora||"";atual.cnpj=v.cnpj||"";
+  if(v.pag&&/d[eé]bito/i.test(v.pag))$("fPag").value="Cartão de débito";else if(v.pag==="PIX")$("fPag").value="PIX";else if(v.pag==="Dinheiro")$("fPag").value="Dinheiro";else $("fPag").value="Cartão de crédito";
+  $("fObs").value="";marcarVazios();avisoLeitura();
+}
+function totalDigitado(){return parseValor($("fTotal").value)}
+function avisoLeitura(){const box=$("leitura");box.hidden=false;const it=atual&&atual.itens,t=totalDigitado();
+  if(!it){box.className="leitura warn";box.textContent="Não consegui ler os itens desta nota. Tente “Tirar outra foto” (nota inteira, reta, perto e com boa luz) ou use Escanear. Se não der, salve assim: a gestão confere pela foto.";return}
+  if(isFinite(t))repararItens(it,t);
+  const dif=R2(it.soma-(it.desconto||0)-(isFinite(t)?t:0)),n=it.itens.length;
+  if(Math.abs(dif)<0.011&&it.esperados>n){box.className="leitura warn";box.textContent=`Li ${n} de ${it.esperados} itens. A gestão confere o restante pela foto. Se puder, tire outra foto mais nítida.`}
+  else if(Math.abs(dif)<0.011){box.className="leitura ok";box.textContent=`✓ ${n} ${n===1?"item lido":"itens lidos"}. A soma dos itens confere com o valor total.`}
+  else{box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas a soma não bate com o valor total. Confira o valor ou tire outra foto mais nítida. Se salvar assim, a nota vai marcada para conferência da gestão.`}}
+function marcarVazios(){for(const id of ["fEst","fData","fTotal"])$(id).classList.toggle("vazio",!$(id).value.trim())}
+for(const id of ["fEst","fData","fTotal"])$(id).addEventListener("input",()=>{marcarVazios();if(id==="fTotal")avisoLeitura()});
+$("fData").addEventListener("input",e=>{let d=e.target.value.replace(/\D/g,"").slice(0,8);if(d.length>4)d=d.slice(0,2)+"/"+d.slice(2,4)+"/"+d.slice(4);else if(d.length>2)d=d.slice(0,2)+"/"+d.slice(2);e.target.value=d});
+function dataIso(t){const m=String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return "";const [,d,mo,y]=m.map(Number);const x=new Date(y,mo-1,d);if(x.getMonth()!==mo-1||x>new Date())return "";return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
+
+/* ---------- Salvar (trava a nota) ---------- */
+let pendente=null;
+$("form").addEventListener("submit",e=>{e.preventDefault();const err=$("formErr");err.hidden=true;
+  const est=$("fEst").value.trim(),data=dataIso($("fData").value),total=R2(totalDigitado());
+  const falha=t=>{err.textContent=t;err.hidden=false};
+  if(!est)return falha("Informe o estabelecimento.");if(!data)return falha("Data inválida. Use dd/mm/aaaa (não pode ser no futuro).");if(!(total>0))return falha("Informe o valor total da nota.");
+  const ch=atual.qr&&atual.qr.chave;
+  if(ch){const d=NOTAS.find(n=>!n.cancelada&&n.chave===ch);if(d)return falha(`Esta nota já foi registrada em ${dataBr(d.data)} (${d.estabelecimento}, ${brl(d.total)}).`)}
+  const dup=NOTAS.find(n=>!n.cancelada&&n.data===data&&Math.abs(n.total-total)<0.005&&n.estabelecimento.toLowerCase()===est.toLowerCase());
+  pendente={est,data,total,dup};
+  const r=$("confResumo");r.textContent="";
+  for(const [k,v] of [["Estabelecimento",est],["Data",dataBr(data)],["Valor total",brl(total)],["Pagamento",$("fPag").value]]){const d=document.createElement("div");d.className="kv";const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=v;d.append(a,b);r.append(d)}
+  if(dup){const a=document.createElement("div");a.className="alert";a.textContent=`Atenção: já existe uma nota igual (mesmo estabelecimento, data e valor). Confirme só se for outra compra.`;r.append(a)}
+  $("mConfirma").hidden=false});
+$("confNao").onclick=()=>{$("mConfirma").hidden=true};
+$("confSim").onclick=async()=>{const b=$("confSim");b.disabled=true;
+  try{
+    const p=pendente,it=atual.itens;
+    const img=await loadImage(atual.blob);const jpg=await new Promise(r=>toCanvas(img,2000).toBlob(r,"image/jpeg",0.85));
+    const bytes=new Uint8Array(await jpg.arrayBuffer());const fotoSha=await Relatorio.sha256Hex(bytes);
+    const id="n"+Date.now()+Math.random().toString(36).slice(2,6);
+    if(it)repararItens(it,p.total);
+    const itens=it?it.itens.map(i=>({desc:i.desc,qtd:i.qtd,un:i.un,vunit:i.vunit,total:i.total,cat:categoriaItem(i.desc),...(i.conferir?{conferir:true}:{}),...(i.corrigido?{corrigido:true}:{})})):[];
+    const nota={id,data:p.data,hora:atual.hora||"",estabelecimento:p.est,razao:(atual.cab&&atual.cab.estabelecimento)||"",cnpj:atual.cnpj||"",
+      chave:(atual.qr&&atual.qr.chave)||"",numero:(atual.qr&&atual.qr.numero)||"",total:p.total,desconto:it?it.desconto||0:0,pagamento:$("fPag").value,obs:$("fObs").value.trim(),
+      itens,origem:itens.length?(atual.qr?"QR + foto":"Foto"):"Sem itens",fotoSha,criadoEm:new Date().toISOString(),versao:VERSAO};
+    nota.registro=await Relatorio.sha256Hex(JSON.stringify([nota.id,nota.data,nota.hora,nota.estabelecimento,nota.cnpj,nota.chave,nota.total,nota.desconto,nota.itens,nota.fotoSha,nota.criadoEm]));
+    await DB.putFoto(id,jpg);await DB.put(nota);NOTAS.push(nota);
+    await registrar("Nota registrada",`${dataBr(nota.data)} · ${nota.estabelecimento} · ${brl(nota.total)} · ${itens.length} itens`,nota.data.slice(0,7));
+    lembrarEstab(p.est);lembrarCnpj(nota.cnpj,p.est);
+    $("mConfirma").hidden=true;fecharRevisao();MES=nota.data.slice(0,7);render();toast("Nota salva e travada 🔒");scrollTo_($("lista"));
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  }catch(x){console.error(x);toast("Não consegui salvar. Tente de novo.")}
+  finally{b.disabled=false}};
+function fecharRevisao(){runId++;$("revisao").hidden=true;$("captura").hidden=false;atual=null;$("form").reset()}
+$("descartar").onclick=fecharRevisao;
+$("outraFoto").onclick=()=>{fecharRevisao();$("cam").click()};
+
+/* ---------- Detalhe da nota (somente leitura) e cancelamento ---------- */
+let abertaId=null;
+async function abrirNota(n){abertaId=n.id;const d=$("detalhe");d.textContent="";
+  const h=document.createElement("h2");h.textContent=n.estabelecimento;d.append(h);
+  try{const b=await DB.foto(n.id);if(b){const i=document.createElement("img");i.alt="Foto da nota";i.src=URL.createObjectURL(b);i.onload=()=>URL.revokeObjectURL(i.src);d.append(i)}}catch(e){}
+  const linhas=[["Data",dataBr(n.data)+(n.hora?" "+n.hora:"")],["Valor total",brl(n.total)],["Pagamento",n.pagamento],["Situação",n.cancelada?`Cancelada em ${new Date(n.cancelada.em).toLocaleString("pt-BR")}: ${n.cancelada.motivo}`:n.enviadaEm?`Enviada em ${new Date(n.enviadaEm).toLocaleString("pt-BR")}`:"Salva e travada"],["Registrada em",new Date(n.criadoEm).toLocaleString("pt-BR")]];
+  if(n.obs)linhas.push(["Observação",n.obs]);
+  for(const [k,v] of linhas){const x=document.createElement("div");x.className="kv";const a=document.createElement("span");a.textContent=k;const b=document.createElement("b");b.textContent=v;x.append(a,b);d.append(x)}
+  const c=document.createElement("p");c.className="mono";c.textContent="Código de verificação: "+(n.registro||"").slice(0,16);d.append(c);
+  $("cancelBox").hidden=true;$("cMotivo").value="";$("btnCancelar").hidden=!!n.cancelada;$("mNota").hidden=false}
+$("fecharNota").onclick=()=>{$("mNota").hidden=true};
+$("btnCancelar").onclick=()=>{$("cancelBox").hidden=false;$("btnCancelar").hidden=true;$("cMotivo").focus()};
+$("cConfirmar").onclick=async()=>{const m=$("cMotivo").value.trim();if(m.length<5){toast("Escreva o motivo do cancelamento");return}
+  const n=NOTAS.find(x=>x.id===abertaId);if(!n)return;n.cancelada={em:new Date().toISOString(),motivo:m};await DB.put(n);
+  await registrar("Nota cancelada",`${dataBr(n.data)} · ${n.estabelecimento} · ${brl(n.total)} · motivo: ${m}`,n.data.slice(0,7));
+  $("mNota").hidden=true;render();toast("Nota cancelada (fica registrada)")};
+
+/* ---------- Envio: planilha protegida + PDF + .zip das fotos ---------- */
+const envCfg=()=>{try{return JSON.parse(lsGet("envio")||"{}")||{}}catch(e){return {}}};
+const envSalvar=o=>lsSet("envio",JSON.stringify(o));
+const EMAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const emails=()=>String(envCfg().email||"").split(/[,;\s]+/).filter(e=>EMAIL_RE.test(e));
+for(const el of document.querySelectorAll("[data-m]")){el.value=envCfg()[el.dataset.m]||"";const s=()=>{const o=envCfg();o[el.dataset.m]=el.value.trim();envSalvar(o)};el.addEventListener("input",s);el.addEventListener("blur",s)}
+(function(){try{const q=new URLSearchParams(location.search);const o=envCfg();let ja={};try{ja=JSON.parse(lsGet("envioLink")||"{}")}catch(e){}let mud=false;
+  for(const k of ["nome","email"]){const v=(q.get(k)||"").trim();if(!v||ja[k]===v)continue;if(k==="email"&&!v.split(/[,;\s]+/).filter(Boolean).every(e=>EMAIL_RE.test(e)))continue;ja[k]=v;o[k]=v;mud=true}
+  if(mud){lsSet("envioLink",JSON.stringify(ja));envSalvar(o);for(const el of document.querySelectorAll("[data-m]"))el.value=o[el.dataset.m]||""}}catch(e){}})();
+function copiarTexto(t){try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}}
+const slug=s=>String(s||"nota").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,32)||"nota";
+let envio=null;
+async function prepararEnvio(){
+  const ns=NOTAS.filter(n=>n.data.slice(0,7)===MES);if(!ns.length)return null;
+  const ordem=ns.slice().sort((a,b)=>(a.data+(a.hora||"")).localeCompare(b.data+(b.hora||""))||String(a.criadoEm).localeCompare(String(b.criadoEm)));
+  const nomes=new Map();let k=0;for(const n of ordem){const pre=n.cancelada?"CANCELADA":String(++k).padStart(2,"0");nomes.set(n.id,`${pre}_${n.data}_${slug(n.estabelecimento)}_${n.total.toFixed(2).replace(".",",")}.jpg`)}
+  const log=(await DB.log().catch(()=>[])).filter(e=>e.mes===MES).sort((a,b)=>a.em.localeCompare(b.em));
+  const geradoEm=new Date(),usuaria=envCfg().nome||"";
+  const xlsx=Relatorio.montarXlsx({notas:NOTAS,periodo:MES,geradoEm,usuaria,fotoNome:n=>nomes.get(n.id)?"FOTOS/"+nomes.get(n.id):"",log});
+  const pdf=Relatorio.montarPdf({notas:NOTAS,periodo:MES,geradoEm,usuaria});
+  const fotos=[];let falhou=0;for(const n of ordem){try{const b=await DB.foto(n.id);if(!b)throw 0;fotos.push({name:"FOTOS/"+nomes.get(n.id),data:new Uint8Array(await b.arrayBuffer())})}catch(e){falhou++}}
+  const MIME={xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pdf:"application/pdf",zip:"application/zip"};
+  const files=[new File([xlsx],`DCD-Compras-${MES}.xlsx`,{type:MIME.xlsx}),new File([pdf],`DCD-Compras-${MES}.pdf`,{type:MIME.pdf})];
+  if(fotos.length)files.push(new File([Relatorio.zip(fotos)],`DCD-Fotos-${MES}.zip`,{type:MIME.zip}));
+  const hx=(await Relatorio.sha256Hex(xlsx)).slice(0,16),hp=(await Relatorio.sha256Hex(pdf)).slice(0,16);
+  const at=ns.filter(n=>!n.cancelada),tot=R2(at.reduce((s,n)=>s+n.total,0));
+  const assunto=`Despesas Casa Diretoria · compras de ${mesLongo(MES)}`;
+  const texto=`Olá,\n\nSeguem as compras da casa de ${mesLongo(MES)}: ${at.length} ${at.length===1?"nota":"notas"}, total ${brl(tot)}.\nEm anexo: planilha protegida com os itens de cada nota, PDF do relatório e o .zip com as fotos das notas.\n\nCódigos de verificação (SHA-256): planilha ${hx}… · PDF ${hp}…\n\n${usuaria}`.trim();
+  return {files,assunto,texto,ids:at.filter(n=>!n.enviadaEm).map(n=>n.id),falhou,n:at.length,tot,hx,hp};
+}
+function msgEnvio(t,err){const m=$("envMsg");m.textContent=t;m.hidden=!t;m.style.background=err?"":"#26201b";m.style.color=err?"":"var(--muted)"}
+async function compartilhar(e,canal){
+  if(navigator.canShare&&navigator.canShare({files:e.files})){
+    try{await navigator.share({files:e.files,title:e.assunto,text:e.assunto+"\n\n"+e.texto});await registrar(`Arquivos compartilhados (${canal})`,`${e.n} notas · ${brl(e.tot)} · planilha ${e.hx} · PDF ${e.hp}`,MES);$("feitoBox").hidden=false;return true}
+    catch(x){if(x&&x.name==="AbortError")return false;console.warn(x)}
+  }
+  // computador: baixa os arquivos
+  for(const f of e.files){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+  if(canal==="e-mail")location.href=`mailto:${encodeURIComponent(emails().join(","))}?subject=${encodeURIComponent(e.assunto)}&body=${encodeURIComponent(e.texto+"\n\n(Anexe os 3 arquivos baixados.)")}`;
+  else msgEnvio("Arquivos baixados. Anexe-os no WhatsApp Web, no grupo da gestão.");
+  await registrar(`Arquivos baixados (${canal})`,`${e.n} notas · ${brl(e.tot)}`,MES);$("feitoBox").hidden=false;return true;
+}
+async function comPreparo(btn,fn){const old=btn.textContent;btn.disabled=true;btn.textContent="Preparando a planilha…";msgEnvio("");$("mailBox").hidden=true;$("feitoBox").hidden=true;
+  try{envio=await prepararEnvio();if(!envio){msgEnvio("Nenhuma nota neste mês.",true);return}await fn(envio)}catch(x){console.error(x);msgEnvio("Não consegui preparar os arquivos. Tente de novo.",true)}finally{btn.textContent=old;btn.disabled=false}}
+$("btnMail").onclick=()=>{const pa=emails();if(pa.length)copiarTexto(pa.join(", "));
+  comPreparo($("btnMail"),async e=>{const t=$("mailTxt");t.textContent=`Pronto: planilha + PDF${e.files.length>2?" + fotos":""} (${e.n} notas, ${brl(e.tot)}). `;
+    if(pa.length){t.append("Toque em “1. Copiar e-mail”, depois em “2. Abrir o e-mail”. No campo Para, toque e escolha Colar.")}else t.append("Dica: preencha o e-mail acima para ele ser copiado na hora de enviar.");
+    if(e.falhou)t.append(` ${e.falhou} foto(s) não puderam ser incluídas.`);$("mailCopy").hidden=!pa.length;$("mailCopy").textContent="1. Copiar e-mail";$("mailBox").hidden=false})};
+$("mailCopy").onclick=()=>{const pa=emails();if(!pa.length)return;copiarTexto(pa.join(", "));$("mailCopy").textContent="✓ E-mail copiado";toast("E-mail copiado")};
+$("mailGo").onclick=async()=>{if(!envio)return;$("mailBox").hidden=true;await compartilhar(envio,"e-mail")};
+$("mailCancel").onclick=()=>{$("mailBox").hidden=true;envio=null};
+$("btnWa").onclick=()=>comPreparo($("btnWa"),async e=>{msgEnvio("Na tela que abrir, escolha WhatsApp e depois o grupo da gestão.");await compartilhar(e,"WhatsApp")});
+$("feitoSim").onclick=async()=>{const ids=envio?envio.ids:[];const em=new Date().toISOString();for(const id of ids){const n=NOTAS.find(x=>x.id===id);if(n){n.enviadaEm=em;await DB.put(n)}}
+  await registrar("Notas marcadas como enviadas",`${ids.length} nota(s)`,MES);$("feitoBox").hidden=true;msgEnvio("");render();toast(`${ids.length} nota(s) marcada(s) como enviada(s)`)};
+$("feitoNao").onclick=()=>{$("feitoBox").hidden=true};
+
+/* ---------- Ajustes ---------- */
+$("btnAjustes").onclick=()=>{$("versao").textContent=`Versão ${VERSAO}`;$("mAjustes").hidden=false};
+$("fecharAjustes").onclick=()=>{$("mAjustes").hidden=true};
+$("addEst").onclick=()=>{const v=$("novoEst").value.trim();if(v.length<3)return;lembrarEstab(v);$("novoEst").value="";toast("Estabelecimento adicionado")};
+
+/* ---------- Entradas e navegação ---------- */
+for(const id of ["cam","gal"])$(id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;status("Abrindo o PDF…",0.03);try{processar(await pdfToImage(f))}catch(x){status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f)});
+$("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b)});
+$("navNotas").onclick=()=>scrollTo_($("topo"));$("navEnviar").onclick=()=>scrollTo_($("enviar"));
+$("navMais").onclick=()=>{if(!$("revisao").hidden){scrollTo_($("revisao"));return}scrollTo_($("captura"));$("cam").click()};
+const ehCampo=el=>el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&!/^(file|button|submit)$/.test(el.type);
+document.addEventListener("focusin",e=>{if(ehCampo(e.target))document.body.classList.add("digitando")});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(!ehCampo(document.activeElement))document.body.classList.remove("digitando")},60));
+
+(async()=>{renderEstabs();try{NOTAS=await DB.notas()}catch(e){console.error(e);toast("Não consegui abrir os dados deste aparelho")}render()})();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body></html>
