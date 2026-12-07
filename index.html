@@ -128,9 +128,12 @@ body.digitando nav{display:none}
   <h2>Enviar o mês para a gestão</h2>
   <p class="muted" style="margin:0">Vai a planilha protegida (itens de cada nota, painel e mês a mês), o PDF e as fotos das notas de <b id="envMes"></b>.</p>
   <label class="f" for="eNome">Seu nome</label><input id="eNome" data-m="nome" autocomplete="name">
-  <label class="f" for="eMail">E-mail(s) para onde enviar</label><input id="eMail" data-m="email" type="email" inputmode="email" placeholder="nome@empresa.com.br, outro@empresa.com.br" multiple>
-  <button class="btn pri" id="btnMail">✉️ Enviar por e-mail</button>
   <button class="btn wa" id="btnWa">🟢 Enviar pelo WhatsApp</button>
+  <p class="muted" style="margin:8px 0 0;font-size:12px">Na tela que abrir, escolha o WhatsApp e depois o grupo da gestão.</p>
+  <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">Enviar por e-mail (opcional)</summary>
+    <label class="f" for="eMail">E-mail(s) para onde enviar</label><input id="eMail" data-m="email" type="email" inputmode="email" placeholder="nome@empresa.com.br, outro@empresa.com.br" multiple>
+    <button class="btn sm" id="btnMail">✉️ Enviar por e-mail</button>
+  </details>
   <div id="envMsg" class="alert" hidden></div>
   <div id="mailBox" class="card" style="background:var(--card2)" hidden>
     <div id="mailTxt" class="muted"></div>
@@ -188,7 +191,7 @@ body.digitando nav{display:none}
 <script src="relatorio.js"></script>
 <script>
 "use strict";
-const VERSAO="d1";
+const VERSAO="d2";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
