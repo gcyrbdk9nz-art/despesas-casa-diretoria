@@ -191,7 +191,7 @@ body.digitando nav{display:none}
 <script src="relatorio.js"></script>
 <script>
 "use strict";
-const VERSAO="d2";
+const VERSAO="d3";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -255,7 +255,7 @@ function render(){
 /* ---------- Leitura da nota ---------- */
 let atual=null,runId=0;
 function loadImage(blob){return new Promise((ok,err)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);err(new Error("img"))};i.src=u})}
-function toCanvas(img,max,up){const s=Math.min(up?4:1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c}
+function toCanvas(img,max,up){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;const s=Math.min(up?4:1,max/Math.max(iw,ih));const c=document.createElement("canvas");c.width=Math.round(iw*s);c.height=Math.round(ih*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c}
 function findQr(img){if(typeof jsQR!=="function")return null;for(const max of [1400,900,2200]){const c=toCanvas(img,max);const d=c.getContext("2d").getImageData(0,0,c.width,c.height);const q=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});if(q&&q.data)return q.data}return null}
 function binarize(c){const W=c.width,H=c.height,x=c.getContext("2d"),d=x.getImageData(0,0,W,H),p=d.data,g=new Uint8Array(W*H);
   for(let i=0,j=0;i<p.length;i+=4,j++)g[j]=(77*p[i]+150*p[i+1]+29*p[i+2])>>8;const I=new Uint32Array((W+1)*(H+1));
@@ -272,7 +272,7 @@ function getWorker(cb){if(!workerP){if(!window.Tesseract)return Promise.reject(n
   workerP.catch(()=>{workerP=null})}getWorker.cb=cb;return workerP}
 function status(t,p){$("status").textContent=t;if(p!=null)$("barFill").style.width=Math.round(p*100)+"%"}
 async function pdfToImage(file){const lib=window.pdfjsLib;if(!lib)throw new Error("pdf");lib.GlobalWorkerOptions.workerSrc=abs("vendor/pdf.worker.min.js");
-  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const pages=[];
+  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;const pages=[];
   for(let i=1;i<=Math.min(pdf.numPages,3);i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const v=pg.getViewport({scale:Math.min(1600/v0.width,9000/v0.height,4)});
     const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;pages.push(c)}
   const W=Math.max(...pages.map(c=>c.width)),H=pages.reduce((s,c)=>s+c.height,0),out=document.createElement("canvas");out.width=W;out.height=H;const ox=out.getContext("2d");ox.fillStyle="#fff";ox.fillRect(0,0,W,H);let y=0;for(const c of pages){ox.drawImage(c,0,y);y+=c.height}
@@ -282,33 +282,74 @@ const isPdf=f=>f&&(f.type==="application/pdf"||/\.pdf$/i.test(f.name||""));
 async function lerTexto(w,canvas,my,p0,p1,msg){getWorker.cb=m=>{if(my===runId&&m.status==="recognizing text")status(msg,p0+(p1-p0)*m.progress)};const {data}=await comPrazo(w.recognize(canvas),120000);return data.text||""}
 function avaliar(it,total){if(!it||!it.itens.length)return 9e9;return Math.abs(it.soma-(it.desconto||0)-(total||0))}
 
-async function processar(blob){
+/* Várias leituras com preparos diferentes; fica a que fecha a soma dos itens com o total (QR > votação dos totais lidos). */
+function srcCanvas(img){const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);return c}
+function recortarPapel(src){ // foto comum: acha a nota no meio da mesa e endireita (só para a leitura)
+  const T=window.DocScanner&&DocScanner._test;if(!T)return null;try{const q=T.detect(src);if(!q)return null;
+    const a=Math.abs((q[0].x*q[1].y-q[1].x*q[0].y)+(q[1].x*q[2].y-q[2].x*q[1].y)+(q[2].x*q[3].y-q[3].x*q[2].y)+(q[3].x*q[0].y-q[0].x*q[3].y))/2;
+    if(a>src.width*src.height*0.9)return null;return T.warp(src,q)}catch(e){console.error(e);return null}}
+function escalar(src,larg){const s=Math.min(4,larg/src.width,9000/src.height),c=document.createElement("canvas");c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);
+  const x=c.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(src,0,0,c.width,c.height);return c}
+function realcar(c){const T=window.DocScanner&&DocScanner._test;try{return T?T.enhance(c,"doc"):grayscale(c)}catch(e){return grayscale(c)}}
+const R2v=v=>Math.round(v*100)/100;
+function escolherTotal(qr,passes){if(qr&&qr.valor)return qr.valor;const votos=new Map(),add=(v,p)=>{if(v>0){const k=R2v(v);votos.set(k,(votos.get(k)||0)+p)}};
+  const texto=passes.map(r=>r.t).join("\n");
+  const itensVals=new Set();for(const r of passes)if(r.bruto&&r.bruto.itens.length>=2)for(const i of r.bruto.itens){itensVals.add(R2v(i.total));itensVals.add(R2v(i.vunit))}
+  for(const r of passes){const v=r.cab.valor;add(v,r.cab.valorFonte==="maior"||itensVals.has(R2v(v||0))?0.3:1);const b=r.bruto; // total igual ao preço de um item: provavelmente lido errado
+    if(b&&b.itens.length){const k=R2v(b.soma-(b.desconto||0)),coerente=b.itens.every(i=>Math.abs(R2v(i.qtd*i.vunit)-i.total)<0.011);
+      const impresso=b.itens.length>=2&&(texto.includes(k.toFixed(2).replace(".",","))||texto.includes(k.toFixed(2)));
+      add(k,0.3+(impresso?3:0)+(coerente&&b.itens.length>=2?1:0)+(b.esperados&&b.esperados===b.itens.length?1:0))}}
+  let best=0,bv=0;for(const [k,v] of votos)if(v>bv){bv=v;best=k}return best||0}
+function votar(passes,k){const n=new Map();for(const r of passes){const v=r.cab[k];if(v)n.set(v,(n.get(v)||0)+1)}let b="",bv=0;for(const [v,c] of n)if(c>bv){bv=c;b=v}return b}
+function nota_(it,total,confiavel){if(!it||!it.itens.length)return -1;const dif=Math.abs(it.soma-(it.desconto||0)-(total||0)),forcado=it.itens.some(i=>i.conferir);
+  return (dif<0.011&&!forcado?1000:dif<0.011&&confiavel?300:0)+(it.esperados&&it.itens.length===it.esperados?50:0)+it.itens.length*2-Math.min(dif,100)/10}
+async function processar(blob,origem){
   const my=++runId;atual={blob,itens:null};
   $("captura").hidden=true;$("revisao").hidden=false;$("form").hidden=true;$("leitura").hidden=true;$("formErr").hidden=true;
   const th=$("thumb");if(th.src.startsWith("blob:"))URL.revokeObjectURL(th.src);th.src=URL.createObjectURL(blob);
   status("Procurando o QR code da nota…",0.04);scrollTo_($("revisao"));
   let img;try{img=await loadImage(blob)}catch(e){status("Não consegui abrir esta imagem. Tente outra foto.",0);mostrarForm({});return}
-  const qr=parseNfceQr(findQr(img));atual.qr=qr;
-  let cab={},it=null;
+  const orig=srcCanvas(img);let src=orig,recortou=false;
+  let qr=parseNfceQr(findQr(img));
+  if(origem==="foto"){const rc=recortarPapel(orig);if(rc){src=rc;recortou=true;if(!qr)qr=parseNfceQr(findQr(rc))}}
+  atual.qr=qr;
+  const passes=[];let cab={},it=null,total=0;
   try{
     const w=await getWorker(m=>{if(my===runId&&/load/.test(m.status))status("Preparando a leitura (só na primeira vez)…",0.06+0.12*(m.progress||0))});
-    const sc=Math.min(2000/img.naturalWidth,9000/img.naturalHeight);
-    const base=()=>toCanvas(img,Math.max(img.naturalWidth,img.naturalHeight)*sc,true);
-    const t1=await lerTexto(w,binarize(base()),my,0.2,0.65,"Lendo os itens da nota…");if(my!==runId)return;
-    cab=parseReceiptText(t1);let total=(qr&&qr.valor)||cab.valor;it=repararItens(parseItensTexto(t1),total);window.__t.texto=t1;
-    if(avaliar(it,total)>0.011){ // segunda leitura (tons de cinza) quando a soma não bate
-      const t2=await lerTexto(w,grayscale(base()),my,0.65,0.98,"Conferindo os itens…");if(my!==runId)return;
-      const cab2=parseReceiptText(t2);total=total||cab2.valor;const it2=repararItens(parseItensTexto(t2),total);if(it&&!((qr&&qr.valor)||cab.valor))it=repararItens(it,total);
-      if(avaliar(it2,total)<avaliar(it,total)||(!it.itens.length&&it2.itens.length)){it=it2;window.__t.texto=t2}
-      for(const k of ["estabelecimento","cnpj","data","hora","valor"])if(!cab[k]&&cab2[k])cab[k]=cab2[k];
+    const larg=2000;
+    const plano=[ // [preparo, modo de página]
+      [()=>origem==="scan"?escalar(src,larg):realcar(escalar(src,larg)),"3"],
+      [()=>binarize(escalar(src,larg)),"3"],
+      ...(recortou?[[()=>binarize(escalar(orig,larg)),"3"]]:[]), // se o recorte automático errar, a foto inteira ainda é lida
+      [()=>grayscale(escalar(src,larg)),"3"],
+      [()=>binarize(escalar(src,larg)),"4"]];
+    const msgs=["Lendo os itens da nota…","Conferindo os itens…","Conferindo de outro jeito…","Conferindo de novo…","Última conferência…"];
+    for(let i=0;i<plano.length;i++){
+      const p0=0.2+0.78*i/plano.length,p1=0.2+0.78*(i+1)/plano.length;
+      await w.setParameters({tessedit_pageseg_mode:plano[i][1]});
+      const t=await lerTexto(w,plano[i][0](),my,p0,p1,msgs[i]);if(my!==runId)return;
+      const c=parseReceiptText(t);passes.push({t,cab:c,it:null,bruto:parseItensTexto(t)});
+      total=escolherTotal(qr,passes);
+      for(const r of passes)r.it=repararItens(parseItensTexto(r.t),total);
+      const melhor=passes.reduce((a,b)=>nota_(b.it,total,qr&&qr.valor)>nota_(a.it,total,qr&&qr.valor)?b:a);
+      // para cedo quando a soma fecha com um total confiável (QR, ou lido em duas leituras)
+      const conf=(qr&&qr.valor)||passes.some(r=>r.cab.valor&&r.cab.valorFonte==="linha"&&R2v(r.cab.valor)===R2v(total));
+      if(conf&&nota_(melhor.it,total,qr&&qr.valor)>=900&&(!melhor.it.esperados||melhor.it.itens.length>=melhor.it.esperados))break;
     }
+    const melhor=passes.reduce((a,b)=>nota_(b.it,total,qr&&qr.valor)>nota_(a.it,total,qr&&qr.valor)?b:a);
+    it=melhor.it;window.__t.texto=melhor.t;window.__t.passes=passes.map(r=>({valor:r.cab.valor,bruto:r.bruto&&r.bruto.itens.length?[r.bruto.itens.length,r.bruto.soma]:0,n:r.it&&r.it.itens.length}));window.__t.total=total;
+    for(const k of ["estabelecimento","cnpj","data","hora","pagamento"])cab[k]=votar(passes,k);
+    cab.valor=total||votar(passes,"valor");
+    const tx=passes.map(r=>r.t).join("\n"),tf=total?R2v(total).toFixed(2):"";
+    atual.totalFonte=qr&&qr.valor?"qr":passes.some(r=>r.cab.valorFonte==="linha"&&R2v(r.cab.valor)===R2v(total))?"linha":tf&&(tx.includes(tf.replace(".",","))||tx.includes(tf))?"impresso":"incerto";atual.totalLido=R2v(total||0);
   }catch(e){console.error(e);if(my!==runId)return}
   if(my!==runId)return;
+  try{await (await getWorker()).setParameters({tessedit_pageseg_mode:"3"})}catch(e){}
   atual.itens=it&&it.itens.length?it:null;atual.cab=cab;
   const cnpj=(qr&&qr.cnpj)?fmtCnpj(qr.cnpj):cab.cnpj||"";
   const lembrado=cnpjMap()[String(cnpj).replace(/\D/g,"")];
   const est=lembrado||casarEstabelecimento(cab.estabelecimento,estabs())||"";
-  let total=(qr&&qr.valor)||cab.valor||(atual.itens?R2(atual.itens.soma-(atual.itens.desconto||0)):"");
+  total=(qr&&qr.valor)||cab.valor||(atual.itens?R2(atual.itens.soma-(atual.itens.desconto||0)):"");
   mostrarForm({est,data:(qr&&qr.dataIso)||cab.data||"",hora:cab.hora||"",total,cnpj,pag:cab.pagamento});
   status("Leitura feita. Confira o estabelecimento, a data e o valor.",1);
 }
@@ -324,6 +365,7 @@ function avisoLeitura(){const box=$("leitura");box.hidden=false;const it=atual&&
   if(isFinite(t))repararItens(it,t);
   const dif=R2(it.soma-(it.desconto||0)-(isFinite(t)?t:0)),n=it.itens.length;
   if(Math.abs(dif)<0.011&&it.esperados>n){box.className="leitura warn";box.textContent=`Li ${n} de ${it.esperados} itens. A gestão confere o restante pela foto. Se puder, tire outra foto mais nítida.`}
+  else if(Math.abs(dif)<0.011&&atual.totalFonte==="incerto"&&R2v(t)===atual.totalLido){box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas não achei o valor total impresso com certeza. Confira o valor total na nota antes de salvar.`}
   else if(Math.abs(dif)<0.011){box.className="leitura ok";box.textContent=`✓ ${n} ${n===1?"item lido":"itens lidos"}. A soma dos itens confere com o valor total.`}
   else{box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas a soma não bate com o valor total. Confira o valor ou tire outra foto mais nítida. Se salvar assim, a nota vai marcada para conferência da gestão.`}}
 function marcarVazios(){for(const id of ["fEst","fData","fTotal"])$(id).classList.toggle("vazio",!$(id).value.trim())}
@@ -349,7 +391,7 @@ $("confNao").onclick=()=>{$("mConfirma").hidden=true};
 $("confSim").onclick=async()=>{const b=$("confSim");b.disabled=true;
   try{
     const p=pendente,it=atual.itens;
-    const img=await loadImage(atual.blob);const jpg=await new Promise(r=>toCanvas(img,2000).toBlob(r,"image/jpeg",0.85));
+    const img=await loadImage(atual.blob);const lado=Math.max(img.naturalWidth,img.naturalHeight)*Math.min(1,Math.sqrt(6e6/(img.naturalWidth*img.naturalHeight)));const jpg=await new Promise(r=>toCanvas(img,lado).toBlob(r,"image/jpeg",0.9));
     const bytes=new Uint8Array(await jpg.arrayBuffer());const fotoSha=await Relatorio.sha256Hex(bytes);
     const id="n"+Date.now()+Math.random().toString(36).slice(2,6);
     if(it)repararItens(it,p.total);
@@ -449,8 +491,8 @@ $("addEst").onclick=()=>{const v=$("novoEst").value.trim();if(v.length<3)return;
 
 /* ---------- Entradas e navegação ---------- */
 for(const id of ["cam","gal"])$(id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
-  if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;status("Abrindo o PDF…",0.03);try{processar(await pdfToImage(f))}catch(x){status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f)});
-$("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b)});
+  if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;status("Abrindo o PDF…",0.03);try{processar(await pdfToImage(f),"pdf")}catch(x){status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f,"foto")});
+$("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b,b===f?"foto":"scan")});
 $("navNotas").onclick=()=>scrollTo_($("topo"));$("navEnviar").onclick=()=>scrollTo_($("enviar"));
 $("navMais").onclick=()=>{if(!$("revisao").hidden){scrollTo_($("revisao"));return}scrollTo_($("captura"));$("cam").click()};
 const ehCampo=el=>el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&!/^(file|button|submit)$/.test(el.type);

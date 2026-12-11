@@ -96,11 +96,11 @@ function parseReceiptText(raw){
     for(let i=0;i<lines.length;i++){
       const l=lines[i]; if(!re.test(l)||/itens|qtd|qtde|tribut|desconto|acr[eé]sc/i.test(l)) continue;
       let v=lastMoney(l); if(!isFinite(v)&&lines[i+1]) v=lastMoney(lines[i+1]);
-      if(isFinite(v)&&v>0){r.valor=v;break}
+      if(isFinite(v)&&v>0){r.valor=v;r.valorFonte="linha";break}
     }
     if(r.valor) break;
   }
-  if(!r.valor){const vs=[...all.matchAll(mRe)].map(m=>parseMoney(m[1].replace(/\s/g,""))).filter(v=>v>0&&v<100000);if(vs.length) r.valor=Math.max(...vs)}
+  if(!r.valor){const vs=[...all.matchAll(mRe)].map(m=>parseMoney(m[1].replace(/\s/g,""))).filter(v=>v>0&&v<100000);if(vs.length){r.valor=Math.max(...vs);r.valorFonte="maior"}}
   // Currency: only when the receipt clearly says so (Brazilian receipts stay BRL)
   const mo=detectarMoeda(all); if(mo) r.moeda=mo;
   // Payment

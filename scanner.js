@@ -3,8 +3,8 @@
    Uso: DocScanner.open(blobDaFoto) -> Promise<Blob JPEG | null (cancelado)> */
 (function(){
 "use strict";
-const MAX_SRC=3000;          // lado maior da foto trabalhada
-const MAX_OUT_PX=6e6;        // pixels máximos do resultado
+const MAX_SRC=4096;          // lado maior da foto trabalhada (resolução cheia da câmera do iPhone)
+const MAX_OUT_PX=8e6;        // pixels máximos do resultado
 
 /* ---------- utilidades ---------- */
 function loadImg(blob){return new Promise((ok,err)=>{const u=URL.createObjectURL(blob),i=new Image();
@@ -63,7 +63,14 @@ function detect(src){
     if(a>=0){pts.push({x:a,y},{x:b+1,y})}}
   const q=bestQuad(hull(pts));if(!q)return null;
   if(polyArea(q)<w*h*0.06)return null;
+  const o=order(q.map(p=>({x:p.x,y:p.y})));if(!plausivel(o))return null; // papel cortado na borda da foto: melhor não recortar
   return order(q.map(p=>({x:Math.min(W,Math.max(0,p.x/sc)),y:Math.min(H,Math.max(0,p.y/sc))})))}
+function plausivel(q){ // um papel fotografado: lados opostos parecidos e cantos perto de 90°
+  const L=[dist(q[0],q[1]),dist(q[1],q[2]),dist(q[2],q[3]),dist(q[3],q[0])];
+  if(Math.min(L[0],L[2])/Math.max(L[0],L[2])<0.6||Math.min(L[1],L[3])/Math.max(L[1],L[3])<0.6)return false;
+  for(let i=0;i<4;i++){const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4],v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
+    const ang=Math.acos(Math.max(-1,Math.min(1,(v1.x*v2.x+v1.y*v2.y)/(Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y)||1))))*180/Math.PI;if(ang<60||ang>120)return false}
+  return true}
 function defaultQuad(W,H){const i=0.06;return[{x:W*i,y:H*i},{x:W*(1-i),y:H*i},{x:W*(1-i),y:H*(1-i)},{x:W*i,y:H*(1-i)}]}
 
 /* ---------- 2) endireitar ---------- */
