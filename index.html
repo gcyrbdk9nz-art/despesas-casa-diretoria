@@ -191,7 +191,7 @@ body.digitando nav{display:none}
 <script src="relatorio.js"></script>
 <script>
 "use strict";
-const VERSAO="d3";
+const VERSAO="d4";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -451,11 +451,14 @@ async function prepararEnvio(){
   const fotos=[];let falhou=0;for(const n of ordem){try{const b=await DB.foto(n.id);if(!b)throw 0;fotos.push({name:"FOTOS/"+nomes.get(n.id),data:new Uint8Array(await b.arrayBuffer())})}catch(e){falhou++}}
   const MIME={xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pdf:"application/pdf",zip:"application/zip"};
   const files=[new File([xlsx],`DCD-Compras-${MES}.xlsx`,{type:MIME.xlsx}),new File([pdf],`DCD-Compras-${MES}.pdf`,{type:MIME.pdf})];
-  if(fotos.length)files.push(new File([Relatorio.zip(fotos)],`DCD-Fotos-${MES}.zip`,{type:MIME.zip}));
+  // iPhone: o app de e-mail/WhatsApp às vezes descarta o .xlsx da folha de compartilhar e só manda as fotos.
+  // Por isso a planilha e o PDF também vão DENTRO do .zip (que sempre é gerado), além de anexos soltos.
+  const noZip=[{name:`DCD-Compras-${MES}.xlsx`,data:xlsx},{name:`DCD-Compras-${MES}.pdf`,data:pdf},...fotos];
+  files.push(new File([Relatorio.zip(noZip)],`DCD-Compras-${MES}.zip`,{type:MIME.zip}));
   const hx=(await Relatorio.sha256Hex(xlsx)).slice(0,16),hp=(await Relatorio.sha256Hex(pdf)).slice(0,16);
   const at=ns.filter(n=>!n.cancelada),tot=R2(at.reduce((s,n)=>s+n.total,0));
   const assunto=`Despesas Casa Diretoria · compras de ${mesLongo(MES)}`;
-  const texto=`Olá,\n\nSeguem as compras da casa de ${mesLongo(MES)}: ${at.length} ${at.length===1?"nota":"notas"}, total ${brl(tot)}.\nEm anexo: planilha protegida com os itens de cada nota, PDF do relatório e o .zip com as fotos das notas.\n\nCódigos de verificação (SHA-256): planilha ${hx}… · PDF ${hp}…\n\n${usuaria}`.trim();
+  const texto=`Olá,\n\nSeguem as compras da casa de ${mesLongo(MES)}: ${at.length} ${at.length===1?"nota":"notas"}, total ${brl(tot)}.\nEm anexo: planilha protegida com os itens de cada nota, PDF do relatório e o .zip com as fotos das notas (a planilha e o PDF também estão dentro do .zip).\n\nCódigos de verificação (SHA-256): planilha ${hx}… · PDF ${hp}…\n\n${usuaria}`.trim();
   return {files,assunto,texto,ids:at.filter(n=>!n.enviadaEm).map(n=>n.id),falhou,n:at.length,tot,hx,hp};
 }
 function msgEnvio(t,err){const m=$("envMsg");m.textContent=t;m.hidden=!t;m.style.background=err?"":"#26201b";m.style.color=err?"":"var(--muted)"}
@@ -473,7 +476,7 @@ async function compartilhar(e,canal){
 async function comPreparo(btn,fn){const old=btn.textContent;btn.disabled=true;btn.textContent="Preparando a planilha…";msgEnvio("");$("mailBox").hidden=true;$("feitoBox").hidden=true;
   try{envio=await prepararEnvio();if(!envio){msgEnvio("Nenhuma nota neste mês.",true);return}await fn(envio)}catch(x){console.error(x);msgEnvio("Não consegui preparar os arquivos. Tente de novo.",true)}finally{btn.textContent=old;btn.disabled=false}}
 $("btnMail").onclick=()=>{const pa=emails();if(pa.length)copiarTexto(pa.join(", "));
-  comPreparo($("btnMail"),async e=>{const t=$("mailTxt");t.textContent=`Pronto: planilha + PDF${e.files.length>2?" + fotos":""} (${e.n} notas, ${brl(e.tot)}). `;
+  comPreparo($("btnMail"),async e=>{const t=$("mailTxt");t.textContent=`Pronto: planilha + PDF + .zip${e.falhou<e.n?" com as fotos":""} (${e.n} notas, ${brl(e.tot)}). `;
     if(pa.length){t.append("Toque em “1. Copiar e-mail”, depois em “2. Abrir o e-mail”. No campo Para, toque e escolha Colar.")}else t.append("Dica: preencha o e-mail acima para ele ser copiado na hora de enviar.");
     if(e.falhou)t.append(` ${e.falhou} foto(s) não puderam ser incluídas.`);$("mailCopy").hidden=!pa.length;$("mailCopy").textContent="1. Copiar e-mail";$("mailBox").hidden=false})};
 $("mailCopy").onclick=()=>{const pa=emails();if(!pa.length)return;copiarTexto(pa.join(", "));$("mailCopy").textContent="✓ E-mail copiado";toast("E-mail copiado")};
