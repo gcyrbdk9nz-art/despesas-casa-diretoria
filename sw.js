@@ -1,8 +1,8 @@
 // Despesas Casa Diretoria: funciona sem internet. Troque VERSION a cada publicação.
 // O site github.io tem outros apps: este só mexe nos caches com o prefixo "dcd-".
-const VERSION = "dcd-d3-leitura";
+const VERSION = "dcd-d4-camera";
 const CORE = [
-  "./", "index.html", "manifest.webmanifest", "nfce.js", "relatorio.js", "scanner.js",
+  "./", "index.html", "manifest.webmanifest", "nfce.js", "relatorio.js", "scanner.js", "qualidade.js", "qr-extra.js",
   "icons/icon-192-d1.png", "icons/icon-512-d1.png", "icons/apple-touch-icon-d1.png",
   "vendor/jsQR.js", "vendor/pdf.min.js", "vendor/pdf.worker.min.js",
   "vendor/tesseract/tesseract.min.js", "vendor/tesseract/worker.min.js",
