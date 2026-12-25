@@ -71,6 +71,65 @@ function plausivel(q){ // um papel fotografado: lados opostos parecidos e cantos
   for(let i=0;i<4;i++){const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4],v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
     const ang=Math.acos(Math.max(-1,Math.min(1,(v1.x*v2.x+v1.y*v2.y)/(Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y)||1))))*180/Math.PI;if(ang<60||ang>120)return false}
   return true}
+/* detecção 2: várias tentativas (manchas claras em vários limiares + retas do contorno)
+   e fica a que tem borda forte nos 4 lados. Resolve mesa branca, sombra sobre a nota e mesa com objetos. */
+function grayOf(src,S){const W=src.width,H=src.height,sc=Math.min(1,S/Math.max(W,H)),w=Math.max(8,Math.round(W*sc)),h=Math.max(8,Math.round(H*sc));
+  const c=canvasOf(w,h),x=c.getContext("2d");x.drawImage(src,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h),pap=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){const r=d[i*4],gg=d[i*4+1],b=d[i*4+2],mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);g[i]=0.299*r+0.587*gg+0.114*b;pap[i]=g[i]-0.5*(mx-mn)}
+  return{w,h,sc,g:boxBlur(g,w,h,1),pap:boxBlur(boxBlur(pap,w,h,2),w,h,2)}}
+function blobQuad(v,w,h,th){const m=new Uint8Array(w*h);for(let i=0;i<w*h;i++)m[i]=v[i]>th?1:0;
+  const lab=new Int32Array(w*h),st=new Int32Array(w*h);let L=0;const out=[];
+  for(let i=0;i<w*h;i++){if(!m[i]||lab[i])continue;L++;let top=0,n=0,borda=0;st[top++]=i;lab[i]=L;
+    while(top){const p=st[--top];n++;const px=p%w,py=(p-px)/w;if(px===0||py===0||px===w-1||py===h-1)borda++;
+      if(px>0&&m[p-1]&&!lab[p-1]){lab[p-1]=L;st[top++]=p-1}if(px<w-1&&m[p+1]&&!lab[p+1]){lab[p+1]=L;st[top++]=p+1}
+      if(py>0&&m[p-w]&&!lab[p-w]){lab[p-w]=L;st[top++]=p-w}if(py<h-1&&m[p+w]&&!lab[p+w]){lab[p+w]=L;st[top++]=p+w}}
+    if(n>w*h*0.04)out.push({L,n})}
+  out.sort((a,b)=>b.n-a.n);const res=[];
+  for(const o of out.slice(0,3)){const pts=[];for(let y=0;y<h;y++){let a=-1,b=-1;for(let x0=0;x0<w;x0++)if(lab[y*w+x0]===o.L){if(a<0)a=x0;b=x0}if(a>=0)pts.push({x:a,y},{x:b+1,y})}
+    const q=bestQuad(hull(pts));if(q)res.push(order(q))}
+  return res}
+function houghQuads(G,w,h){ // retas fortes (Hough) combinadas em quadriláteros
+  const mag=new Float32Array(w*h),ang=new Float32Array(w*h);let mm=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;const gx=G[i+1-w]+2*G[i+1]+G[i+1+w]-G[i-1-w]-2*G[i-1]-G[i-1+w],gy=G[i+w-1]+2*G[i+w]+G[i+w+1]-G[i-w-1]-2*G[i-w]-G[i-w+1];
+    mag[i]=Math.hypot(gx,gy);ang[i]=Math.atan2(gy,gx);if(mag[i]>mm)mm=mag[i]}
+  const T=Math.max(40,mm*0.12),NT=180,diag=Math.ceil(Math.hypot(w,h)),acc=new Float32Array(NT*(2*diag+1));
+  const cs=new Float32Array(NT),sn=new Float32Array(NT);for(let t=0;t<NT;t++){cs[t]=Math.cos(t*Math.PI/NT);sn[t]=Math.sin(t*Math.PI/NT)}
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(mag[i]<T)continue;
+    let t0=Math.round(((ang[i]+Math.PI)%Math.PI)/Math.PI*NT)%NT; // só ângulos perto da direção do gradiente
+    for(let dt=-4;dt<=4;dt++){const t=(t0+dt+NT)%NT,r=Math.round(x*cs[t]+y*sn[t])+diag;acc[t*(2*diag+1)+r]+=1}}
+  const R=2*diag+1,picos=[];
+  for(let k=0;k<24;k++){let bi=-1,bv=0;for(let i=0;i<acc.length;i++)if(acc[i]>bv){bv=acc[i];bi=i}if(bi<0||bv<Math.min(w,h)*0.12)break;
+    const t=(bi/R)|0,r=bi%R-diag;picos.push({t,r,v:bv});
+    for(let dt=-8;dt<=8;dt++)for(let dr=-10;dr<=10;dr++){const tt=t+dt,rr=r+diag+dr;const T2=(tt+NT)%NT,rr2=tt<0||tt>=NT?2*diag-rr:rr;if(rr2>=0&&rr2<R)acc[T2*R+rr2]=0}}
+  const inter=(a,b)=>{const d=cs[a.t]*sn[b.t]-sn[a.t]*cs[b.t];if(Math.abs(d)<1e-6)return null;return{x:(a.r*sn[b.t]-b.r*sn[a.t])/d,y:(cs[a.t]*b.r-cs[b.t]*a.r)/d}};
+  const adiff=(a,b)=>{const d=Math.abs(a.t-b.t)%NT;return Math.min(d,NT-d)};
+  const qs=[],n=picos.length;
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){if(adiff(picos[a],picos[b])>30||Math.abs(picos[a].r-picos[b].r)<Math.min(w,h)*0.15)continue;
+    for(let c=0;c<n;c++)for(let d=c+1;d<n;d++){if(c===a||c===b||d===a||d===b)continue;const P=picos[c],Q=picos[d];
+      if(adiff(P,Q)>30||adiff(picos[a],P)<50||Math.abs(P.r-Q.r)<Math.min(w,h)*0.15)continue;
+      const q=[inter(picos[a],P),inter(P,picos[b]),inter(picos[b],Q),inter(Q,picos[a])];
+      if(q.some(p=>!p||p.x<-w*0.05||p.y<-h*0.05||p.x>w*1.05||p.y>h*1.05))continue;qs.push(order(q))}}
+  return qs}
+function quadScore(q,G,w,h){ // borda clara por dentro/escura por fora ao longo dos 4 lados
+  const cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4,cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4,at=(x,y)=>G[Math.min(h-1,Math.max(0,Math.round(y)))*w+Math.min(w-1,Math.max(0,Math.round(x)))];
+  const D=Math.max(2,Math.round(Math.min(w,h)/120)),sup=[];
+  for(let k=0;k<4;k++){const A=q[k],B=q[(k+1)%4],len=Math.hypot(B.x-A.x,B.y-A.y);if(len<8)return 0;
+    let nx=-(B.y-A.y)/len,ny=(B.x-A.x)/len;const mx=(A.x+B.x)/2,my=(A.y+B.y)/2;if((cx-mx)*nx+(cy-my)*ny<0){nx=-nx;ny=-ny}
+    const naBorda=[A,B].every(p=>p.x<3||p.y<3||p.x>w-4||p.y>h-4);if(naBorda){sup.push(0.6);continue}
+    let ok=0,N=0;for(let i=1;i<40;i++){const t=i/40,x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t;if(x<1||y<1||x>w-2||y>h-2)continue;N++;
+      const dIn=at(x+nx*D,y+ny*D),dOut=at(x-nx*D,y-ny*D);if(dIn-dOut>10)ok++}
+    sup.push(N<8?0.6:ok/N)}
+  const area=polyArea(q)/(w*h);if(area<0.05||area>0.995)return 0;
+  const mn=Math.min(...sup),me=sup.reduce((s,v)=>s+v,0)/4;
+  return 0.6*mn+0.4*me+0.35*Math.min(area,0.9)}
+function detect2(src){
+  const W=src.width,H=src.height,o=grayOf(src,480),{w,h,sc,g,pap}=o;
+  const cands=[];const old=detect(src);if(old)cands.push(old.map(p=>({x:p.x*sc,y:p.y*sc})));
+  const srt=Float32Array.from(pap).sort();for(const pc of [0.35,0.5,0.62,0.72,0.82,0.9])for(const q of blobQuad(pap,w,h,srt[Math.floor(srt.length*pc)]))cands.push(q);
+  for(const q of houghQuads(g,w,h))cands.push(q);
+  let best=null,bs=0;for(const q of cands){if(typeof plausivel==="function"&&!plausivel(q))continue;const s=quadScore(q,g,w,h);if(s>bs){bs=s;best=q}}
+  if(!best||bs<0.45)return old;
+  return best.map(p=>({x:Math.min(W,Math.max(0,p.x/sc)),y:Math.min(H,Math.max(0,p.y/sc))}))}
 function defaultQuad(W,H){const i=0.06;return[{x:W*i,y:H*i},{x:W*(1-i),y:H*i},{x:W*(1-i),y:H*(1-i)},{x:W*i,y:H*(1-i)}]}
 
 /* ---------- 2) endireitar ---------- */
@@ -134,7 +193,7 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,16)));
 async function open(blob){
   if(!document.getElementById("dsc-css")){const s=el("style");s.id="dsc-css";s.textContent=CSS;document.head.append(s)}
   let src=fromImage(await loadImg(blob));
-  let quad=detect(src)||defaultQuad(src.width,src.height);
+  let quad=detect2(src)||defaultQuad(src.width,src.height);
   const root=el("div","dsc");root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label","Escanear documento");
   const top=el("div","dsc-top"),title=el("b"),hint=el("span");top.append(title,hint);
   const stage=el("div","dsc-stage"),seg=el("div","dsc-seg"),bar=el("div","dsc-bar");
@@ -205,5 +264,5 @@ async function open(blob){
     stepCorners();
   });
 }
-window.DocScanner={open,_test:{detect,warp,enhance,order}};
+window.DocScanner={open,_test:{detect:detect2,detect1:detect,warp,enhance,order}};
 })();

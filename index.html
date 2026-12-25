@@ -187,6 +187,8 @@ body.digitando nav{display:none}
 <script src="vendor/tesseract/tesseract.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script src="scanner.js"></script>
+<script src="qualidade.js"></script>
+<script src="qr-extra.js"></script>
 <script src="nfce.js"></script>
 <script src="relatorio.js"></script>
 <script>
@@ -256,7 +258,7 @@ function render(){
 let atual=null,runId=0;
 function loadImage(blob){return new Promise((ok,err)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);err(new Error("img"))};i.src=u})}
 function toCanvas(img,max,up){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;const s=Math.min(up?4:1,max/Math.max(iw,ih));const c=document.createElement("canvas");c.width=Math.round(iw*s);c.height=Math.round(ih*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c}
-function findQr(img){if(typeof jsQR!=="function")return null;for(const max of [1400,900,2200]){const c=toCanvas(img,max);const d=c.getContext("2d").getImageData(0,0,c.width,c.height);const q=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});if(q&&q.data)return q.data}return null}
+function findQr(img){if(typeof jsQR!=="function")return null;for(const max of [1400,900,2200]){const c=toCanvas(img,max);const d=c.getContext("2d").getImageData(0,0,c.width,c.height);const q=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});if(q&&q.data)return q.data}if(window.QrExtra){try{return QrExtra.ler(img)}catch(e){}}return null}
 function binarize(c){const W=c.width,H=c.height,x=c.getContext("2d"),d=x.getImageData(0,0,W,H),p=d.data,g=new Uint8Array(W*H);
   for(let i=0,j=0;i<p.length;i+=4,j++)g[j]=(77*p[i]+150*p[i+1]+29*p[i+2])>>8;const I=new Uint32Array((W+1)*(H+1));
   for(let y=0;y<H;y++){let row=0;for(let k=0;k<W;k++){row+=g[y*W+k];I[(y+1)*(W+1)+k+1]=I[y*(W+1)+k+1]+row}}
@@ -490,9 +492,10 @@ $("fecharAjustes").onclick=()=>{$("mAjustes").hidden=true};
 $("addEst").onclick=()=>{const v=$("novoEst").value.trim();if(v.length<3)return;lembrarEstab(v);$("novoEst").value="";toast("Estabelecimento adicionado")};
 
 /* ---------- Entradas e navegação ---------- */
-for(const id of ["cam","gal"])$(id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+async function fotoOk(f,id){if(id==="gal"||!window.QualFoto||!/^image\//.test(f.type||"image/"))return true;return QualFoto.checar(f,{refazer:()=>$(id).click()})}
+for(const id of ["cam","gal"])$(id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!isPdf(f)&&!(await fotoOk(f,id)))return;
   if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;status("Abrindo o PDF…",0.03);try{processar(await pdfToImage(f),"pdf")}catch(x){status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f,"foto")});
-$("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b,b===f?"foto":"scan")});
+$("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!(await fotoOk(f,"scan")))return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b,b===f?"foto":"scan")});
 $("navNotas").onclick=()=>scrollTo_($("topo"));$("navEnviar").onclick=()=>scrollTo_($("enviar"));
 $("navMais").onclick=()=>{if(!$("revisao").hidden){scrollTo_($("revisao"));return}scrollTo_($("captura"));$("cam").click()};
 const ehCampo=el=>el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&!/^(file|button|submit)$/.test(el.type);
