@@ -42,9 +42,14 @@ function parseNfceQr(text){
   return out;
 }
 
+/* Trocas comuns da leitura dentro de valores: "38,4]" → "38,41", "18,/5" → "18,75", "3/,90" → "37,90" (datas e CNPJ não são tocados) */
+function arrumarValores(t){return String(t||"")
+  .replace(/(\d)\/(?=[.,]\d{2}(?!\d))/g,"$17").replace(/(\d[.,])\/(?=\d(?!\d))/g,"$17").replace(/(\d[.,]\d)\/(?![\d\w])/g,"$17")
+  .replace(/(\d[.,]\d)[\]|Il!](?![\w,.])/g,"$11").replace(/(\d[.,]\d{2})\](?!\w)/g,"$1")}
+
 function parseReceiptText(raw){
   const r={};
-  const lines=String(raw||"").split(/\r?\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
+  const lines=arrumarValores(raw).split(/\r?\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
   const all=lines.join("\n");
   // CNPJ: prefer a valid one
   // CNPJ: OCR swaps digits for look-alike letters (O→0, I→1...). Fix those inside number-like runs, then
@@ -91,7 +96,7 @@ function parseReceiptText(raw){
   const mRe=/(\d{1,3}(?:[.\s]\d{3})*,\s?\d{2})(?!\d)/g;
   const mReTot=/(\d{1,3}(?:[.\s]\d{3})*[,.]\s?\d{2})(?!\d)/g; // on total lines OCR often reads the comma as a dot
   const lastMoney=l=>{const ms=[...l.matchAll(mReTot)];return ms.length?parseMoney(ms[ms.length-1][1].replace(/\s/g,"")):NaN};
-  const prio=[/valor\s*a\s*pagar/i,/valor\s*total/i,/sub\s*total/i,/total\s*(geral|a\s*pagar|r\$)/i,/^total\b/i,/\btotal\b/i];
+  const prio=[/valor\s*a\s*pagar/i,/valor\s*total/i,/(?<!sub\s*)total\s*(geral|a\s*pagar|r\$)/i,/^total\b/i,/(?<!sub\s*)\btotal\b/i,/sub\s*total/i];
   for(const re of prio){
     for(let i=0;i<lines.length;i++){
       const l=lines[i]; if(!re.test(l)||/itens|qtd|qtde|tribut|desconto|acr[eé]sc/i.test(l)) continue;
@@ -100,6 +105,10 @@ function parseReceiptText(raw){
     }
     if(r.valor) break;
   }
+  // O que foi pago menos o troco também dá o total
+  {const pg=lines.filter(l=>/^\W*(dinheiro|cart[aã]o|pix\b|d[eé]bito|cr[eé]dito|valor\s*(pago|recebido))/i.test(l)).map(lastMoney).filter(v=>v>0);
+    const tl=lines.find(l=>/^\W*troco\b/i.test(l)),tr=tl?lastMoney(tl):0;
+    if(pg.length===1&&isFinite(tr)&&pg[0]>tr)r.pago=Math.round((pg[0]-tr)*100)/100}
   if(!r.valor){const vs=[...all.matchAll(mRe)].map(m=>parseMoney(m[1].replace(/\s/g,""))).filter(v=>v>0&&v<100000);if(vs.length){r.valor=Math.max(...vs);r.valorFonte="maior"}}
   // Currency: only when the receipt clearly says so (Brazilian receipts stay BRL)
   const mo=detectarMoeda(all); if(mo) r.moeda=mo;
@@ -227,27 +236,44 @@ const fixNum=t=>String(t).replace(/[Oo]/g,"0").replace(/[Il|tíià]/g,"1").repla
 const ITEM_RE=/(?:^|\s)([0-9OoIl|tíià]{1,4}(?:[.,][0-9OoIl|]{1,4})?)\s*([A-Za-z]{1,4}6?)\.?\s*(?:[xX×*EÀAYK%][xXY]?\s*)?([0-9OoIl|]{1,6}[.,][0-9OoIl|]{2,3})\s*[=:\-—]?\s*(?:R\$\s*)?([0-9OoIl|]{1,3}(?:[.\s][0-9]{3})*[.,]\s?[0-9OoIl|]{1,2})\s*(?:[A-Z]{0,2}\d{0,2}\*?)?\s*\|?\s*$/;
 const pareceCodigo=w=>(w.length>=8&&((w.match(/[0-9OoCDQUIl|$?\/"':.,SsBZ]/g)||[]).length/w.length)>=0.55)||(/^[A-Z0-9\/.\-?$]+$/i.test(w)&&(w.match(/\d/g)||[]).length>=3&&!/(ML|KG|G|L|LT|UN|CM|MM)$/i.test(w));
 function limparDesc(s){s=String(s||"").trim().replace(/^\d{1,3}\s+/,"");for(let k=0;k<2;k++){const ws=s.split(" ");if(ws.length>=2&&pareceCodigo(ws[0]))s=ws.slice(1).join(" ")}return String(s||"").replace(/^\s*\d{1,3}\s+/,"").replace(/^\s*[0-9OoIl|]{4,14}\s+/,"").replace(/^\s*\d{1,3}\s+/,"").replace(/[|_~^`´"“”«»{}\[\]<>]+/g," ").replace(/\s+/g," ").trim()}
+// "ITEM CANCELADO: 001 VALOR: 18,75" / "CANCELAMENTO DO ITEM 001": o item saiu da compra
+const CANC_RE=/[il1|t]t?em\w*.{0,4}cancel|cancel\w*.{0,6}[il1|t]?tem\b/i;
+const seqItem=l=>{const m=String(l||"").match(/^\W{0,3}([0-9Oo]{3})\s/);return m?+m[1].replace(/o/gi,"0"):0};
+function difUmDigito(a,b){a=a.toFixed(2);b=b.toFixed(2);if(a===b)return false;if(a.length===b.length)return [...a].filter((c,i)=>c!==b[i]).length===1;
+  if(a.length!==b.length+1)return false;for(let i=0;i<a.length;i++)if(a.slice(0,i)+a.slice(i+1)===b)return true;return false}
 function parseItensTexto(raw){
-  const lines=String(raw||"").split(/\r?\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
+  let cancelados=0;
+  const lines=arrumarValores(raw).split(/\r?\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
   const itens=[];let desconto=0;
   for(let i=0;i<lines.length;i++){
     const l=lines[i];
     if(itens.length&&/qtd\.?\s*total|total\s*bruto|valor\s*(total|a\s*pagar)|^total\b|forma\s*(de\s*)?pag/i.test(l))break;
+    if(CANC_RE.test(l)){
+      const c=l.match(/(?:cancel\w*|tem)\W+([0-9Oo]{1,3})(?![\w,.])/i),n=c?+c[1].replace(/o/gi,"0"):0,vs=l.match(/\d{1,6}[.,]\d{2}(?!\d)/g),v=vs?parseValor(vs[vs.length-1]):NaN;
+      let k=n?itens.findIndex(x=>x.seq===n):-1;
+      // sem o número legível: é o item logo acima, se o valor não desmentir
+      if(k<0&&itens.length){const u=itens.length-1;if(!(n&&itens[u].seq)&&(isFinite(v)?Math.abs(itens[u].total-v)<0.011:itens[u].linha===i-1))k=u}
+      if(k>=0)itens.splice(k,1);cancelados++;continue}
     const m=l.match(ITEM_RE);if(!m)continue;
+    let seq=seqItem(l);
     let desc=limparDesc(l.slice(0,m.index));
-    if((desc.match(/[A-Za-zÀ-ú]/g)||[]).length<3&&i>0&&!ITEM_RE.test(lines[i-1]))desc=limparDesc(lines[i-1]+" "+desc);
+    if((desc.match(/[A-Za-zÀ-ú]/g)||[]).length<3&&i>0&&!ITEM_RE.test(lines[i-1])){desc=limparDesc(lines[i-1]+" "+desc);seq=seqItem(lines[i-1])}
     const qtd=parseQtd(fixNum(m[1])),vunit=parseValor(fixNum(m[3]));let total=parseValor(fixNum(m[4]).replace(/\s/g,""));
     if(/[.,]\d$/.test(m[4].trim())&&isFinite(qtd*vunit))total=Math.round(qtd*vunit*100)/100;
     if(!isFinite(total)||!isFinite(qtd))continue;
+    // item pesado (0,114 kg × 76,90): se só um algarismo do total difere da conta, foi leitura errada desse algarismo
+    if(/[.,]\d{3}$/.test(fixNum(m[1]))&&qtd%1&&difUmDigito(total,r2(qtd*vunit)))total=r2(qtd*vunit);
     const conf=Math.abs(qtd*vunit-total)<=Math.max(0.021,total*0.005);
-    itens.push({desc:desc||"(sem descrição)",cod:"",qtd,un:unidade(m[2]),vunit:isFinite(vunit)?vunit:r2(total/qtd),total:r2(total),conferir:!conf||(desc.match(/[A-Za-zÀ-ú]/g)||[]).length<3});
+    itens.push({seq,linha:i,desc:desc||"(sem descrição)",cod:"",qtd,un:unidade(m[2]),vunit:isFinite(vunit)?vunit:r2(total/qtd),total:r2(total),conferir:!conf||(desc.match(/[A-Za-zÀ-ú]/g)||[]).length<3});
   }
   for(const l of lines){const d=l.match(/desconto[s]?\b.*?(\d{1,3}(?:\.\d{3})*,\d{2})\s*$/i);if(d&&!ITEM_RE.test(l)){desconto=r2(parseValor(d[1]));break}}
   const qt=String(raw||"").match(/(?:[a-z]{0,2}t[dl]e?|quantidade)\.?\s*total\s*(?:de\s*)?[ií1l]te[nm]s\s*:?\s*([0-9oO]{1,3})(?![0-9]|[.,]\d)/i);
-  return {itens,desconto,soma:r2(itens.reduce((s,i)=>s+i.total,0)),esperados:qt?+qt[1].replace(/o/gi,"0"):0,origem:"Foto (leitura)"};
+  for(const x of itens)delete x.linha;
+  return {itens,desconto,cancelados,soma:r2(itens.reduce((s,i)=>s+i.total,0)),esperados:qt?+qt[1].replace(/o/gi,"0"):0,origem:"Foto (leitura)"};
 }
-/* Conserta itens com o total mal lido (ex.: "224,99" no lugar de "22,99") quando qtd × unitário fecha a soma da nota */
-function repararItens(it,total){
+/* Conserta itens com o total mal lido (ex.: "224,99" no lugar de "22,99") quando qtd × unitário fecha a soma da nota.
+   "deduzir" (só com o total do QR): calcula o único item ilegível pela diferença. Sem o QR isso inventaria valor. */
+function repararItens(it,total,deduzir){
   if(!it||!it.itens.length||!(total>0))return it;
   const alvo=r2(total+(it.desconto||0)),soma=()=>r2(it.itens.reduce((s,i)=>s+i.total,0));
   if(Math.abs(soma()-alvo)<0.011)return it;
@@ -255,7 +281,7 @@ function repararItens(it,total){
   const tenta=sel=>{const s=r2(it.itens.reduce((a,x,k)=>a+(sel.has(k)?cand.find(c=>c.k===k).calc:x.total),0));return Math.abs(s-alvo)<0.011};
   let ok=null;for(const c of cand)if(tenta(new Set([c.k]))){ok=new Set([c.k]);break}
   if(!ok&&cand.length>1&&cand.length<=6&&tenta(new Set(cand.map(c=>c.k))))ok=new Set(cand.map(c=>c.k));
-  if(!ok){const bad=it.itens.map((x,k)=>k).filter(k=>Math.abs(r2(it.itens[k].qtd*it.itens[k].vunit)-it.itens[k].total)>0.011);
+  if(!ok&&deduzir){const bad=it.itens.map((x,k)=>k).filter(k=>Math.abs(r2(it.itens[k].qtd*it.itens[k].vunit)-it.itens[k].total)>0.011);
     if(bad.length===1){const k=bad[0],resto=r2(it.itens.reduce((a,x,j)=>a+(j===k?0:x.total),0)),v=r2(alvo-resto);
       if(v>0){const x=it.itens[k];x.total=v;if(x.qtd>0)x.vunit=Math.round(v/x.qtd*100)/100;x.corrigido=true;x.conferir=true;it.soma=soma();return it}}}
   if(ok){for(const k of ok){const c=cand.find(x=>x.k===k);it.itens[k].total=c.calc;it.itens[k].corrigido=true;it.itens[k].conferir=false}it.soma=soma()}
@@ -288,4 +314,4 @@ function casarEstabelecimento(nome,lista){const n=normNome(nome);if(!n)return ""
   for(const e of lista){const ws=normNome(e).split(" ").filter(w=>w.length>=2&&!GENERICAS.has(w)&&!/^\d+$/.test(w));if(!ws.length)continue;const hit=ws.filter(w=>pal.has(w)||w.length>=5&&[...pal].some(p=>p.length>=5&&lev(p,w)<=1)).length;const s=hit/ws.length;if(s>bs){bs=s;best=e}}
   return bs>=0.5?best:""}
 
-if(typeof module!=="undefined")module.exports={repararItens,parseNfceQr,parseReceiptText,parseItensTexto,parseSefazDoc,categoriaItem,casarEstabelecimento,parseQtd,parseValor,cnpjValid,fmtCnpj,unidade,CATEGORIAS_ITEM};
+if(typeof module!=="undefined")module.exports={arrumarValores,repararItens,parseNfceQr,parseReceiptText,parseItensTexto,parseSefazDoc,categoriaItem,casarEstabelecimento,parseQtd,parseValor,cnpjValid,fmtCnpj,unidade,CATEGORIAS_ITEM};

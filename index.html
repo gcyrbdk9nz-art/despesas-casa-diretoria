@@ -193,7 +193,7 @@ body.digitando nav{display:none}
 <script src="relatorio.js"></script>
 <script>
 "use strict";
-const VERSAO="d3";
+const VERSAO="d5";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -294,14 +294,18 @@ function escalar(src,larg){const s=Math.min(4,larg/src.width,9000/src.height),c=
   const x=c.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(src,0,0,c.width,c.height);return c}
 function realcar(c){const T=window.DocScanner&&DocScanner._test;try{return T?T.enhance(c,"doc"):grayscale(c)}catch(e){return grayscale(c)}}
 const R2v=v=>Math.round(v*100)/100;
-function escolherTotal(qr,passes){if(qr&&qr.valor)return qr.valor;const votos=new Map(),add=(v,p)=>{if(v>0){const k=R2v(v);votos.set(k,(votos.get(k)||0)+p)}};
-  const texto=passes.map(r=>r.t).join("\n");
+const temImpresso=(tx,v)=>new RegExp("(?<![\\d.,])"+R2v(v).toFixed(2).replace(".","[.,]\\s?")+"(?!\\d)").test(tx.replace(/(\d)\.(?=\d{3},)/g,"$1"));
+/* Devolve {v, fonte}: "qr", "linha" (linha de total/subtotal ou pagamento menos troco), "impresso" (a soma dos itens aparece na nota) ou "incerto" */
+function escolherTotal(qr,passes){if(qr&&qr.valor)return {v:qr.valor,fonte:"qr"};const votos=new Map(),add=(v,p,f)=>{if(v>0){const k=R2v(v),o=votos.get(k)||{p:0,f:"incerto"};o.p+=p;if(f&&o.f!=="linha")o.f=f;votos.set(k,o)}};
+  const texto=passes.map(r=>arrumarValores(r.t)).join("\n");
   const itensVals=new Set();for(const r of passes)if(r.bruto&&r.bruto.itens.length>=2)for(const i of r.bruto.itens){itensVals.add(R2v(i.total));itensVals.add(R2v(i.vunit))}
-  for(const r of passes){const v=r.cab.valor;add(v,r.cab.valorFonte==="maior"||itensVals.has(R2v(v||0))?0.3:1);const b=r.bruto; // total igual ao preço de um item: provavelmente lido errado
+  for(const r of passes){const v=r.cab.valor,fraco=r.cab.valorFonte==="maior"||itensVals.has(R2v(v||0));add(v,fraco?0.3:1,fraco?"":"linha"); // total igual ao preço de um item: provavelmente lido errado
+    add(r.cab.pago,1,"linha");const b=r.bruto;
     if(b&&b.itens.length){const k=R2v(b.soma-(b.desconto||0)),coerente=b.itens.every(i=>Math.abs(R2v(i.qtd*i.vunit)-i.total)<0.011);
-      const impresso=b.itens.length>=2&&(texto.includes(k.toFixed(2).replace(".",","))||texto.includes(k.toFixed(2)));
-      add(k,0.3+(impresso?3:0)+(coerente&&b.itens.length>=2?1:0)+(b.esperados&&b.esperados===b.itens.length?1:0))}}
-  let best=0,bv=0;for(const [k,v] of votos)if(v>bv){bv=v;best=k}return best||0}
+      const impresso=b.itens.length>=2&&!itensVals.has(k)&&temImpresso(texto,k);
+      add(k,0.3+(impresso?(coerente?4:1):0)+(b.esperados&&b.esperados===b.itens.length?1:0),impresso?"impresso":"")}}
+  let best=0,bo={p:0,f:"incerto"};for(const [k,o] of votos)if((o.f!=="incerto")-(bo.f!=="incerto")>0||((o.f!=="incerto")===(bo.f!=="incerto")&&o.p>bo.p)){bo=o;best=k}
+  return {v:best||0,fonte:bo.f}}
 function votar(passes,k){const n=new Map();for(const r of passes){const v=r.cab[k];if(v)n.set(v,(n.get(v)||0)+1)}let b="",bv=0;for(const [v,c] of n)if(c>bv){bv=c;b=v}return b}
 function nota_(it,total,confiavel){if(!it||!it.itens.length)return -1;const dif=Math.abs(it.soma-(it.desconto||0)-(total||0)),forcado=it.itens.some(i=>i.conferir);
   return (dif<0.011&&!forcado?1000:dif<0.011&&confiavel?300:0)+(it.esperados&&it.itens.length===it.esperados?50:0)+it.itens.length*2-Math.min(dif,100)/10}
@@ -315,7 +319,7 @@ async function processar(blob,origem){
   let qr=parseNfceQr(findQr(img));
   if(origem==="foto"){const rc=recortarPapel(orig);if(rc){src=rc;recortou=true;if(!qr)qr=parseNfceQr(findQr(rc))}}
   atual.qr=qr;
-  const passes=[];let cab={},it=null,total=0;
+  const passes=[];let cab={},it=null,total=0,fonte="incerto";
   try{
     const w=await getWorker(m=>{if(my===runId&&/load/.test(m.status))status("Preparando a leitura (só na primeira vez)…",0.06+0.12*(m.progress||0))});
     const larg=2000;
@@ -331,19 +335,18 @@ async function processar(blob,origem){
       await w.setParameters({tessedit_pageseg_mode:plano[i][1]});
       const t=await lerTexto(w,plano[i][0](),my,p0,p1,msgs[i]);if(my!==runId)return;
       const c=parseReceiptText(t);passes.push({t,cab:c,it:null,bruto:parseItensTexto(t)});
-      total=escolherTotal(qr,passes);
-      for(const r of passes)r.it=repararItens(parseItensTexto(r.t),total);
+      ({v:total,fonte}=escolherTotal(qr,passes));
+      for(const r of passes)r.it=repararItens(parseItensTexto(r.t),total,fonte==="qr");
       const melhor=passes.reduce((a,b)=>nota_(b.it,total,qr&&qr.valor)>nota_(a.it,total,qr&&qr.valor)?b:a);
       // para cedo quando a soma fecha com um total confiável (QR, ou lido em duas leituras)
-      const conf=(qr&&qr.valor)||passes.some(r=>r.cab.valor&&r.cab.valorFonte==="linha"&&R2v(r.cab.valor)===R2v(total));
+      const conf=(qr&&qr.valor)||fonte==="linha";
       if(conf&&nota_(melhor.it,total,qr&&qr.valor)>=900&&(!melhor.it.esperados||melhor.it.itens.length>=melhor.it.esperados))break;
     }
     const melhor=passes.reduce((a,b)=>nota_(b.it,total,qr&&qr.valor)>nota_(a.it,total,qr&&qr.valor)?b:a);
     it=melhor.it;window.__t.texto=melhor.t;window.__t.passes=passes.map(r=>({valor:r.cab.valor,bruto:r.bruto&&r.bruto.itens.length?[r.bruto.itens.length,r.bruto.soma]:0,n:r.it&&r.it.itens.length}));window.__t.total=total;
     for(const k of ["estabelecimento","cnpj","data","hora","pagamento"])cab[k]=votar(passes,k);
-    cab.valor=total||votar(passes,"valor");
-    const tx=passes.map(r=>r.t).join("\n"),tf=total?R2v(total).toFixed(2):"";
-    atual.totalFonte=qr&&qr.valor?"qr":passes.some(r=>r.cab.valorFonte==="linha"&&R2v(r.cab.valor)===R2v(total))?"linha":tf&&(tx.includes(tf.replace(".",","))||tx.includes(tf))?"impresso":"incerto";atual.totalLido=R2v(total||0);
+    cab.valor=fonte==="incerto"?0:total; // sem certeza, o campo fica vazio para digitar: melhor que um valor errado
+atual.totalFonte=fonte;atual.totalLido=R2v(total||0);
   }catch(e){console.error(e);if(my!==runId)return}
   if(my!==runId)return;
   try{await (await getWorker()).setParameters({tessedit_pageseg_mode:"3"})}catch(e){}
@@ -351,7 +354,7 @@ async function processar(blob,origem){
   const cnpj=(qr&&qr.cnpj)?fmtCnpj(qr.cnpj):cab.cnpj||"";
   const lembrado=cnpjMap()[String(cnpj).replace(/\D/g,"")];
   const est=lembrado||casarEstabelecimento(cab.estabelecimento,estabs())||"";
-  total=(qr&&qr.valor)||cab.valor||(atual.itens?R2(atual.itens.soma-(atual.itens.desconto||0)):"");
+  total=(qr&&qr.valor)||cab.valor||"";
   mostrarForm({est,data:(qr&&qr.dataIso)||cab.data||"",hora:cab.hora||"",total,cnpj,pag:cab.pagamento});
   status("Leitura feita. Confira o estabelecimento, a data e o valor.",1);
 }
@@ -363,12 +366,12 @@ function mostrarForm(v){
 }
 function totalDigitado(){return parseValor($("fTotal").value)}
 function avisoLeitura(){const box=$("leitura");box.hidden=false;const it=atual&&atual.itens,t=totalDigitado();
-  if(!it){box.className="leitura warn";box.textContent="Não consegui ler os itens desta nota. Tente “Tirar outra foto” (nota inteira, reta, perto e com boa luz) ou use Escanear. Se não der, salve assim: a gestão confere pela foto.";return}
+  if(!it){box.className="leitura warn";box.textContent="Não consegui ler os itens desta nota, então confira o valor total com atenção. Tente “Tirar outra foto” (nota inteira, reta, perto e com boa luz) ou use Escanear. Se não der, salve assim: a gestão confere pela foto.";return}
   if(isFinite(t))repararItens(it,t);
-  const dif=R2(it.soma-(it.desconto||0)-(isFinite(t)?t:0)),n=it.itens.length;
+  const dif=R2(it.soma-(it.desconto||0)-(isFinite(t)?t:0)),n=it.itens.length,canc=it.cancelados?` ${it.cancelados===1?"1 item cancelado na nota ficou":it.cancelados+" itens cancelados na nota ficaram"} de fora.`:"";
+  if(!(t>0)){box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas não achei o valor total com certeza. Digite o valor total que está na nota.`;return}
   if(Math.abs(dif)<0.011&&it.esperados>n){box.className="leitura warn";box.textContent=`Li ${n} de ${it.esperados} itens. A gestão confere o restante pela foto. Se puder, tire outra foto mais nítida.`}
-  else if(Math.abs(dif)<0.011&&atual.totalFonte==="incerto"&&R2v(t)===atual.totalLido){box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas não achei o valor total impresso com certeza. Confira o valor total na nota antes de salvar.`}
-  else if(Math.abs(dif)<0.011){box.className="leitura ok";box.textContent=`✓ ${n} ${n===1?"item lido":"itens lidos"}. A soma dos itens confere com o valor total.`}
+  else if(Math.abs(dif)<0.011){box.className="leitura ok";box.textContent=`✓ ${n} ${n===1?"item lido":"itens lidos"}. A soma dos itens confere com o valor total.${canc}`}
   else{box.className="leitura warn";box.textContent=`Li ${n} ${n===1?"item":"itens"}, mas a soma não bate com o valor total. Confira o valor ou tire outra foto mais nítida. Se salvar assim, a nota vai marcada para conferência da gestão.`}}
 function marcarVazios(){for(const id of ["fEst","fData","fTotal"])$(id).classList.toggle("vazio",!$(id).value.trim())}
 for(const id of ["fEst","fData","fTotal"])$(id).addEventListener("input",()=>{marcarVazios();if(id==="fTotal")avisoLeitura()});
