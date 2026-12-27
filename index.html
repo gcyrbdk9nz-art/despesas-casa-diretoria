@@ -114,9 +114,9 @@ body.digitando nav{display:none}
     <div id="leitura" class="leitura info" hidden></div>
     <div id="formErr" class="alert" hidden></div>
     <button class="btn pri" id="salvar" type="submit">🔒 Salvar e travar nota</button>
-    <button class="btn sm" id="outraFoto" type="button">Tirar outra foto</button>
-    <button class="btn sm" id="descartar" type="button">Descartar</button>
   </form>
+  <button class="btn sm" id="outraFoto" type="button">📷 Tirar outra foto</button>
+  <button class="btn sm" id="descartar" type="button">✕ Descartar e voltar ao início</button>
 </section>
 
 <section class="card" id="lista">
@@ -193,7 +193,7 @@ body.digitando nav{display:none}
 <script src="relatorio.js"></script>
 <script>
 "use strict";
-const VERSAO="d5";
+const VERSAO="d6";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -314,7 +314,8 @@ async function processar(blob,origem){
   $("captura").hidden=true;$("revisao").hidden=false;$("form").hidden=true;$("leitura").hidden=true;$("formErr").hidden=true;
   const th=$("thumb");if(th.src.startsWith("blob:"))URL.revokeObjectURL(th.src);th.src=URL.createObjectURL(blob);
   status("Procurando o QR code da nota…",0.04);scrollTo_($("revisao"));
-  let img;try{img=await loadImage(blob)}catch(e){status("Não consegui abrir esta imagem. Tente outra foto.",0);mostrarForm({});return}
+  let img;try{img=await loadImage(blob)}catch(e){if(my!==runId)return;status("Não consegui abrir esta imagem. Tente outra foto.",0);mostrarForm({});return}
+  if(my!==runId)return; // descartada enquanto abria
   const orig=srcCanvas(img);let src=orig,recortou=false;
   let qr=parseNfceQr(findQr(img));
   if(origem==="foto"){const rc=recortarPapel(orig);if(rc){src=rc;recortou=true;if(!qr)qr=parseNfceQr(findQr(rc))}}
@@ -322,6 +323,7 @@ async function processar(blob,origem){
   const passes=[];let cab={},it=null,total=0,fonte="incerto";
   try{
     const w=await getWorker(m=>{if(my===runId&&/load/.test(m.status))status("Preparando a leitura (só na primeira vez)…",0.06+0.12*(m.progress||0))});
+    if(my!==runId)return;
     const larg=2000;
     const plano=[ // [preparo, modo de página]
       [()=>origem==="scan"?escalar(src,larg):realcar(escalar(src,larg)),"3"],
@@ -413,8 +415,10 @@ $("confSim").onclick=async()=>{const b=$("confSim");b.disabled=true;
   }catch(x){console.error(x);toast("Não consegui salvar. Tente de novo.")}
   finally{b.disabled=false}};
 function fecharRevisao(){runId++;$("revisao").hidden=true;$("captura").hidden=false;atual=null;$("form").reset()}
-$("descartar").onclick=fecharRevisao;
-$("outraFoto").onclick=()=>{fecharRevisao();$("cam").click()};
+// Descarta só a nota em andamento; as notas salvas e travadas não mudam
+$("descartar").onclick=()=>{if(!confirm("Descartar esta nota? Ela ainda não foi salva. As notas já salvas continuam na lista."))return;
+  fecharRevisao();window.scrollTo({top:0,behavior:"auto"});toast("Nota descartada. Pode fotografar de novo.")};
+$("outraFoto").onclick=()=>$("cam").click(); // a nota atual só é trocada quando a foto nova chega
 
 /* ---------- Detalhe da nota (somente leitura) e cancelamento ---------- */
 let abertaId=null;
@@ -497,7 +501,7 @@ $("addEst").onclick=()=>{const v=$("novoEst").value.trim();if(v.length<3)return;
 /* ---------- Entradas e navegação ---------- */
 async function fotoOk(f,id){if(id==="gal"||!window.QualFoto||!/^image\//.test(f.type||"image/"))return true;return QualFoto.checar(f,{refazer:()=>$(id).click()})}
 for(const id of ["cam","gal"])$(id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!isPdf(f)&&!(await fotoOk(f,id)))return;
-  if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;status("Abrindo o PDF…",0.03);try{processar(await pdfToImage(f),"pdf")}catch(x){status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f,"foto")});
+  if(isPdf(f)){$("captura").hidden=true;$("revisao").hidden=false;$("form").hidden=true;const my=++runId;status("Abrindo o PDF…",0.03);try{const b=await pdfToImage(f);if(my===runId)processar(b,"pdf")}catch(x){if(my===runId)status("Não consegui abrir este PDF. Tire uma foto da nota.",0)}}else processar(f,"foto")});
 $("scan").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!(await fotoOk(f,"scan")))return;let b=f;if(window.DocScanner){try{b=await DocScanner.open(f)}catch(x){b=f}}if(b)processar(b,b===f?"foto":"scan")});
 $("navNotas").onclick=()=>scrollTo_($("topo"));$("navEnviar").onclick=()=>scrollTo_($("enviar"));
 $("navMais").onclick=()=>{if(!$("revisao").hidden){scrollTo_($("revisao"));return}scrollTo_($("captura"));$("cam").click()};
