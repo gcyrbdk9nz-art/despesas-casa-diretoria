@@ -179,6 +179,8 @@ body.digitando nav{display:none}
     <li>Funciona sem internet. Para enviar, precisa de internet.</li>
     <li>Não apague os dados do Safari: as notas ficam guardadas neste aparelho até serem enviadas.</li>
   </ol>
+  <h2>Backup</h2>
+  <div id="backup"></div>
   <p class="muted" id="versao"></p>
   <button class="btn sm" id="fecharAjustes">Fechar</button>
 </div></div>
@@ -191,9 +193,10 @@ body.digitando nav{display:none}
 <script src="qr-extra.js"></script>
 <script src="nfce.js"></script>
 <script src="relatorio.js"></script>
+<script src="backup.js"></script>
 <script>
 "use strict";
-const VERSAO="d6";
+const VERSAO="d7";
 const $=id=>document.getElementById(id);
 const abs=p=>new URL(p,location.href).href;
 const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -510,6 +513,13 @@ document.addEventListener("focusin",e=>{if(ehCampo(e.target))document.body.class
 document.addEventListener("focusout",()=>setTimeout(()=>{if(!ehCampo(document.activeElement))document.body.classList.remove("digitando")},60));
 
 (async()=>{renderEstabs();try{NOTAS=await DB.notas()}catch(e){console.error(e);toast("Não consegui abrir os dados deste aparelho")}render()})();
+/* Backup completo (backup.js) */
+Backup.montar({onde:"backup",app:"Despesas Casa Diretoria",banco:"dcd-casa-diretoria",prefixo:"dcd:",tabelas:["notas","fotos","log"],fotos:"fotos",
+  ajustes:["estabs","cnpjEstab","envio"],contar:[["notas",["nota","notas"]],["fotos",["foto","fotos"]]],
+  // nota travada: se o registro dela não confere mais, o arquivo foi alterado fora do app e nada é restaurado
+  async mesmoRegistro(falta){for(const [,n] of falta.notas)if(await Relatorio.sha256Hex(JSON.stringify([n.id,n.data,n.hora,n.estabelecimento,n.cnpj,n.chave,n.total,n.desconto,n.itens,n.fotoSha,n.criadoEm]))!==n.registro)
+    throw new Backup.Aviso("As notas deste arquivo foram alteradas fora do app. Nada foi restaurado.")},
+  depois:b=>registrar("Backup restaurado",`Arquivo de ${new Date(b.criadoEm).toLocaleString("pt-BR")}`)});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body></html>
